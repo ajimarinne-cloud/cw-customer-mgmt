@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0} img{max-width:100%}</style>
+</head>
+<body>
+<title>顧客管理システム 操作マニュアル</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<style>
+/* レイアウト：上に対象者の切替、左に章の目次、右に本文。本文の中に「画面イメージ」と「操作手順」を並べる */
+:root {
+  --bg: #F5F4F1;
+  --paper: #FFFFFF;
+  --ink: #2B303B;
+  --muted: #687080;
+  --line: #E2DED6;
+  --accent: #4F5F80;
+  --accent-soft: #E8ECF4;
+  --op: #2C7A55;        /* 運用者の色 */
+  --op-soft: #E4F2EA;
+  --iv: #3A589F;        /* 面談者の色 */
+  --iv-soft: #E5EAF6;
+  --ad: #71489F;        /* 管理者・統括の色 */
+  --ad-soft: #EEE7F6;
+  --pin: #D9622B;       /* 画面イメージの番号 */
+  --pin-soft: #FBE7DA;
+  --tip-bg: #EAF1FA; --tip-ink: #24507C;
+  --warn-bg: #FDF2E2; --warn-ink: #85480A;
+  --ok-bg: #E7F4EC; --ok-ink: #1E6542;
+  --f-head: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --f-body: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1B1D22; --paper: #24272E; --ink: #E8E6E1; --muted: #A4A7B0; --line: #3A3E47;
+    --accent: #9DB0D6; --accent-soft: #2E3546;
+    --op: #6CCB98; --op-soft: #1F3A2C; --iv: #8FAAF0; --iv-soft: #252F4A; --ad: #C3A2F0; --ad-soft: #34284A;
+    --pin: #FF8A4C; --pin-soft: #4A2C1C;
+    --tip-bg: #1F2D3F; --tip-ink: #A9CBF2; --warn-bg: #3A2A16; --warn-ink: #F5C98A; --ok-bg: #1C3328; --ok-ink: #9EDDB9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1B1D22; --paper: #24272E; --ink: #E8E6E1; --muted: #A4A7B0; --line: #3A3E47;
+  --accent: #9DB0D6; --accent-soft: #2E3546;
+  --op: #6CCB98; --op-soft: #1F3A2C; --iv: #8FAAF0; --iv-soft: #252F4A; --ad: #C3A2F0; --ad-soft: #34284A;
+  --pin: #FF8A4C; --pin-soft: #4A2C1C;
+  --tip-bg: #1F2D3F; --tip-ink: #A9CBF2; --warn-bg: #3A2A16; --warn-ink: #F5C98A; --ok-bg: #1C3328; --ok-ink: #9EDDB9;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15.5px; line-height: 1.8; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+h1, h2, h3, h4 { font-family: var(--f-head); line-height: 1.4; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent); }
+button { font-family: inherit; }
+:focus-visible { outline: 3px solid var(--pin); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- 上のバー ---------- */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--paper); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.brand { font-family: var(--f-head); font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: var(--paper); display: grid; place-items: center; font-size: 14px; }
+.roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.role-btn { border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 8px; padding: 6px 14px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.role-btn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.role-btn[data-go="operator"] .dot { background: var(--op); }
+.role-btn[data-go="interviewer"] .dot { background: var(--iv); }
+.role-btn[data-go="admin"] .dot { background: var(--ad); }
+.role-btn.on { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.role-btn.on .dot { background: var(--paper); }
+
+/* ---------- 本文の枠 ---------- */
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 64px; display: grid; grid-template-columns: 1fr; gap: 28px; }
+@media (min-width: 980px) { .wrap { grid-template-columns: 240px minmax(0, 1fr); } }
+.toc { min-width: 0; }
+@media (min-width: 980px) { .toc { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow: auto; } }
+.toc-title { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .1em; margin-bottom: 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+@media (min-width: 980px) { .toc ol { flex-direction: column; flex-wrap: nowrap; gap: 2px; } }
+.toc a { display: flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--ink); padding: 6px 10px; border-radius: 8px; font-size: 14px; line-height: 1.5; background: var(--paper); border: 1px solid var(--line); }
+@media (min-width: 980px) { .toc a { background: none; border: none; } .toc a:hover { background: var(--paper); } }
+.toc a .n { font-family: var(--f-head); font-weight: 700; color: var(--muted); min-width: 1.4em; font-variant-numeric: tabular-nums; }
+.toc a.read .n::after { content: "✓"; color: var(--op); margin-left: 2px; }
+main { min-width: 0; }
+.page { display: none; }
+.page.on { display: block; }
+
+/* ---------- ページの冒頭 ---------- */
+.hero { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: grid; gap: 14px; margin-bottom: 24px; }
+.hero .kicker { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.hero h1 { font-size: clamp(22px, 3.6vw, 30px); font-weight: 900; }
+.hero .lead { font-size: 16px; max-width: 48em; }
+.page[data-page="operator"] .hero { border-top: 5px solid var(--op); }
+.page[data-page="interviewer"] .hero { border-top: 5px solid var(--iv); }
+.page[data-page="admin"] .hero { border-top: 5px solid var(--ad); }
+.page[data-page="start"] .hero { border-top: 5px solid var(--accent); }
+.pick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.pick button { flex: 1 1 220px; text-align: left; border-radius: 10px; padding: 12px 16px; cursor: pointer; border: 1.5px solid; font-size: 14px; line-height: 1.6; background: var(--paper); color: var(--ink); }
+.pick button b { display: block; font-family: var(--f-head); font-size: 17px; }
+.pick .p-op { border-color: var(--op); background: var(--op-soft); }
+.pick .p-iv { border-color: var(--iv); background: var(--iv-soft); }
+.pick .p-ad { border-color: var(--ad); background: var(--ad-soft); }
+
+/* ---------- 章 ---------- */
+.chap { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin-bottom: 20px; scroll-margin-top: 90px; display: grid; gap: 16px; }
+.chap-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.chap-no { font-family: var(--f-head); font-weight: 700; font-size: 13px; color: var(--paper); background: var(--accent); border-radius: 6px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
+.page[data-page="operator"] .chap-no { background: var(--op); }
+.page[data-page="interviewer"] .chap-no { background: var(--iv); }
+.page[data-page="admin"] .chap-no { background: var(--ad); }
+.chap h2 { font-size: clamp(19px, 2.6vw, 23px); font-weight: 700; }
+.chap .where { font-size: 13.5px; color: var(--muted); }
+.chap .where b { color: var(--ink); }
+.chap h3 { font-size: 17px; font-weight: 700; margin-top: 4px; }
+.chap p, .chap li { max-width: 46em; }
+.got { justify-self: start; border: 1.5px dashed var(--line); background: none; color: var(--muted); border-radius: 8px; padding: 5px 14px; font-size: 13px; cursor: pointer; font-weight: 700; }
+.got.on { border-style: solid; border-color: var(--op); background: var(--op-soft); color: var(--op); }
+
+/* 画面イメージ＋手順（横並び、狭いと縦） */
+.duo { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+@media (min-width: 1180px) { .duo { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+.duo > * { min-width: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.steps .pin { margin-top: 2px; }
+.pin { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--pin); color: #fff; font-family: var(--f-head); font-weight: 700; font-size: 13px; line-height: 1; flex: none; box-shadow: 0 0 0 3px var(--pin-soft); }
+
+.box { border-radius: 10px; padding: 12px 16px; font-size: 14.5px; display: grid; gap: 4px; }
+.box b.t { font-family: var(--f-head); font-size: 14.5px; }
+.tip { background: var(--tip-bg); color: var(--tip-ink); }
+.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.box ul { margin: 2px 0 0; padding-left: 1.2em; }
+.kbd { display: inline-block; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; font-size: 13px; background: var(--bg); color: var(--ink); line-height: 1.6; }
+.mark { background: linear-gradient(transparent 60%, var(--pin-soft) 60%); font-weight: 700; }
+
+/* 業務フロー */
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.flow .fs { flex: 1 1 120px; border-radius: 10px; padding: 10px 12px; border: 1.5px solid var(--line); background: var(--paper); display: grid; gap: 2px; align-content: start; }
+.flow .fs .k { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.flow .fs b { font-family: var(--f-head); font-size: 15px; }
+.flow .fs small { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.flow .fs.op { border-color: var(--op); background: var(--op-soft); }
+.flow .fs.iv { border-color: var(--iv); background: var(--iv-soft); }
+.flow .fs.both { border-style: dashed; border-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid; }
+.legend .l-op::before { border-color: var(--op); background: var(--op-soft); }
+.legend .l-iv::before { border-color: var(--iv); background: var(--iv-soft); }
+.legend .l-both::before { border-color: var(--accent); border-style: dashed; }
+
+/* 表（本文用） */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table.doc { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 520px; }
+table.doc th, table.doc td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+table.doc th { background: var(--bg); font-size: 13px; color: var(--muted); font-weight: 700; }
+table.doc tr:last-child td { border-bottom: none; }
+table.doc td.c, table.doc th.c { text-align: center; }
+.yes { color: var(--op); font-weight: 700; }
+.no { color: var(--muted); }
+
+/* 用語集・FAQ */
+.dict { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 0; }
+@media (min-width: 720px) { .dict { grid-template-columns: 1fr 1fr; } }
+.dict div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; }
+.dict dt { font-family: var(--f-head); font-weight: 700; font-size: 15px; }
+.dict dd { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.7; }
+details.qa { border: 1px solid var(--line); border-radius: 10px; padding: 0 16px; }
+details.qa + details.qa { margin-top: 8px; }
+details.qa summary { cursor: pointer; padding: 12px 0; font-weight: 700; list-style: none; display: flex; gap: 10px; }
+details.qa summary::-webkit-details-marker { display: none; }
+details.qa summary::before { content: "Q"; font-family: var(--f-head); font-weight: 900; color: var(--pin); }
+details.qa[open] summary { border-bottom: 1px dashed var(--line); }
+details.qa .a { padding: 10px 0 14px; display: grid; gap: 6px; font-size: 14.5px; }
+
+.pager { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.pager button { border: 1.5px solid var(--accent); color: var(--accent); background: var(--paper); border-radius: 8px; padding: 8px 18px; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+/* ============================================================
+   画面イメージ（実際のシステムの見た目を再現した図。明るい配色で固定）
+   ============================================================ */
+.shot { overflow-x: auto; border-radius: 12px; }
+.scr { --m-bg: #F7F4EF; --m-card: #FFFFFF; --m-line: #E6E1D8; --m-ink: #333844; --m-muted: #8A8378; --m-blue: #5B6B8C;
+  min-width: 600px; background: var(--m-bg); color: var(--m-ink); border: 1px solid #D9D3C8; border-radius: 12px; overflow: hidden; font-family: var(--f-body); font-size: 13px; line-height: 1.55; color-scheme: light; }
+.scr.narrow { min-width: 340px; }
+.scr.inline { display: inline-block; min-width: 0; border: none; background: none; }
+.scr-bar { background: #ECE7DF; padding: 7px 12px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: #8A8378; }
+.scr-bar i { width: 9px; height: 9px; border-radius: 50%; background: #D5CEC3; display: inline-block; }
+.scr-bar span { margin-left: 8px; }
+.scr-in { padding: 12px; display: grid; gap: 10px; }
+.m-head { background: var(--m-card); border-bottom: 1px solid var(--m-line); display: flex; align-items: center; gap: 4px; padding: 8px 12px; flex-wrap: nowrap; white-space: nowrap; }
+.m-head .m-brand { font-weight: 700; margin-right: 10px; }
+.m-tab { padding: 4px 9px; border-radius: 8px; font-size: 12.5px; color: #555; }
+.m-tab.on { background: var(--m-blue); color: #fff; font-weight: 700; }
+.m-right { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #666; }
+.m-card { background: var(--m-card); border-radius: 12px; padding: 12px; border: 1px solid #EFEAE2; display: grid; gap: 8px; }
+.m-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; }
+.m-lab { display: grid; gap: 3px; font-size: 11px; color: var(--m-muted); font-weight: 700; }
+.m-sel, .m-inp { border: 1px solid var(--m-line); background: #fff; border-radius: 9px; padding: 4px 9px; font-size: 12.5px; color: var(--m-ink); display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 400; }
+.m-sel::after { content: "▾"; color: #999; font-size: 10px; margin-left: auto; padding-left: 6px; }
+.m-inp.ph { color: #AAA; }
+.m-btn { border-radius: 9px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--m-line); background: #fff; color: #444; white-space: nowrap; }
+.m-btn.p { background: var(--m-blue); border-color: var(--m-blue); color: #fff; }
+.m-btn.dim { opacity: .45; }
+.m-btn.sm { padding: 3px 8px; font-size: 11.5px; }
+.m-link { color: var(--m-blue); font-size: 12px; font-weight: 700; }
+.m-area { border: 1px solid var(--m-line); border-radius: 9px; background: #fff; padding: 8px 10px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.6; white-space: pre; color: #333; }
+.m-note { font-size: 11px; color: #999; }
+.m-title { font-weight: 700; font-size: 13.5px; }
+.m-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.m-tbl th { background: #FBFAF7; color: #8A8378; font-size: 11px; text-align: left; padding: 6px 8px; font-weight: 700; white-space: nowrap; }
+.m-tbl td { border-top: 1px solid #F0ECE5; padding: 7px 8px; vertical-align: middle; white-space: nowrap; }
+.m-tbl tr.dirty td { background: #FEF9C3; }
+.m-tbl tr.dup td { background: #FBEAE8; }
+.m-tbl tr.one td { background: #FFEDD5; }
+.m-tbl td.c, .m-tbl th.c { text-align: center; }
+.m-badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
+.bd-ok { background: #D1FAE5; color: #047857; }
+.bd-dup { background: #FEE2E2; color: #B91C1C; }
+.st { display: inline-block; border-radius: 7px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.st-gray { background: #E5E7EB; color: #374151; }
+.st-line { background: #D1FAE5; color: #065F46; }
+.st-yoyaku { background: #FFEDD5; color: #9A3412; }
+.st-zumi { background: #1E40AF; color: #fff; }
+.st-ng { background: #B91C1C; color: #fff; }
+.nm { font-weight: 700; font-size: 14px; }
+.sub { font-size: 11px; color: #8A8378; }
+.line-tag { display: inline-flex; align-items: center; gap: 3px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; }
+.line-add { display: inline-block; font-size: 10.5px; color: #16A34A; border: 1px dashed #86EFAC; border-radius: 999px; padding: 0 8px; background: #fff; }
+.tb { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 64px; padding: 4px 8px; border-radius: 8px; font-size: 11.5px; font-weight: 700; border: 2px solid; background: #fff; white-space: nowrap; }
+.b-done { border-color: #60A5FA; color: #1D4ED8; } .b-done.on { background: #3B82F6; border-color: #3B82F6; color: #fff; }
+.b-yes { border-color: #34D399; color: #047857; } .b-yes.on { background: #10B981; border-color: #10B981; color: #fff; }
+.b-no { border-color: #FB7185; color: #BE123C; } .b-no.on { background: #F43F5E; border-color: #F43F5E; color: #fff; }
+.b-line { border-color: #22C55E; color: #15803D; } .b-line.on { background: #16A34A; border-color: #16A34A; color: #fff; }
+.b-cancel { border-color: #94A3B8; color: #475569; } .b-cancel.on { background: #64748B; border-color: #64748B; color: #fff; }
+.b-fin { border-color: #FB923C; color: #C2410C; } .b-fin.on { background: #F97316; border-color: #F97316; color: #fff; }
+.vb { padding: 3px 10px; border-radius: 8px; border: 2px solid #CBD5E1; font-size: 12px; font-weight: 700; color: #475569; background: #fff; }
+.vb.on { background: #7C3AED; border-color: #7C3AED; color: #fff; }
+.chk { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid #9CA3AF; border-radius: 4px; background: #fff; font-size: 11px; color: #fff; vertical-align: -3px; }
+.chk.on { background: var(--m-blue); border-color: var(--m-blue); }
+.chk.dis { background: #F3F4F6; border-color: #D1D5DB; }
+.m-save { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.m-save .cnt { font-size: 11.5px; color: #8A8378; margin-left: auto; }
+.m-save .cnt.y { color: #A16207; font-weight: 700; }
+/* カレンダーの図 */
+.m-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-size: 11px; }
+.m-cal .w { text-align: center; color: #9CA3AF; font-weight: 700; padding: 2px 0; }
+.m-cal .d { border: 1px solid #E8E3DA; border-radius: 9px; background: #fff; min-height: 74px; padding: 4px 5px; line-height: 1.45; }
+.m-cal .d .dn { font-weight: 700; color: #555; }
+.m-cal .d.has { background: #EEF3FB; border-color: #C9D6EE; }
+.m-cal .d.sel { outline: 3px solid var(--pin); outline-offset: 1px; }
+.c-blue { color: #1D4ED8; font-weight: 700; } .c-gray { color: #9CA3AF; } .c-green { color: #047857; }
+.c-sky { color: #0369A1; } .c-vio { color: #6D28D9; } .c-pur { color: #7E22CE; font-weight: 700; } .c-slate { color: #64748B; }
+.carry { border: 1px solid #FED7AA; background: #FFF7ED; border-radius: 10px; overflow: hidden; }
+.oneb { border: 1px solid #E9D5FF; background: #FAF5FF; border-radius: 10px; overflow: hidden; }
+.m-sub-h { font-size: 11.5px; font-weight: 700; color: #555; }
+/* 数値カード（全体） */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { border-radius: 12px; border: 1px solid #EEE; padding: 8px 10px; background: #fff; }
+.tile .tn { font-size: 11px; font-weight: 700; }
+.tile .tv { font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile .tg { font-size: 10.5px; color: #8A8378; }
+.bar { height: 6px; background: #EEE; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; }
+.red { color: #C9574F; font-weight: 700; }
+/* 図中の目印 */
+.hl { outline: 3px solid var(--pin); outline-offset: 2px; border-radius: 9px; }
+.scr .pin { width: 20px; height: 20px; font-size: 11.5px; box-shadow: 0 0 0 2px #fff; vertical-align: middle; }
+.cap { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+
+@media (prefers-reduced-motion: no-preference) { .page.on { animation: fadeIn .2s ease; } @keyframes fadeIn { from { opacity: .6; } to { opacity: 1; } } }
+</style>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">顧</span>顧客管理システム 操作マニュアル</div>
+    <nav class="roles" aria-label="対象者">
+      <button class="role-btn" data-go="start" type="button"><span class="dot"></span>共通</button>
+      <button class="role-btn" data-go="operator" type="button"><span class="dot"></span>運用者向け</button>
+      <button class="role-btn" data-go="interviewer" type="button"><span class="dot"></span>面談者向け</button>
+      <button class="role-btn" data-go="admin" type="button"><span class="dot"></span>管理者・統括向け</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="toc" aria-label="目次">
+    <div class="toc-title">目次</div>
+    <ol id="toc"></ol>
+  </aside>
+
+  <main>
+  <!-- =====================================================================
+       共通
+       ===================================================================== -->
+  <section class="page" data-page="start" aria-label="共通">
+    <div class="hero">
+      <div class="kicker">共通 ／ 2026年11月15日 更新</div>
+      <h1>顧客管理システム 操作マニュアル</h1>
+      <p class="lead">応募者の登録から1ON1の完了までを、チーム全体で管理するためのシステムです。最初にこの「共通」ページで基本操作を確認し、その後ご自身の役割のページをお読みください。</p>
+      <div class="pick">
+        <button class="p-op" type="button" data-go="operator"><b>運用者向け</b>応募者の登録、LINE追加、面談予約の設定</button>
+        <button class="p-iv" type="button" data-go="interviewer"><b>面談者向け</b>面談結果（YES／NO・LINE締結）の入力と1ON1の管理</button>
+        <button class="p-ad" type="button" data-go="admin"><b>管理者・統括向け</b>全体の数字の確認、メンバー登録、目標設定</button>
+      </div>
+    </div>
+
+    <article class="chap" data-title="システムの全体像">
+      <div class="chap-head"><span class="chap-no">1</span><h2>システムの全体像</h2></div>
+      <p>応募者は以下の流れで進みます。各工程の担当を色で示しています。</p>
+      <div class="flow">
+        <div class="fs"><span class="k">起点</span><b>応募</b><small>CW等から応募が届く</small></div>
+        <div class="fs op"><span class="k">運用者</span><b>登録</b><small>「新規登録」に貼り付け</small></div>
+        <div class="fs op"><span class="k">運用者</span><b>LINE追加</b><small>公式LINEを追加してもらう</small></div>
+        <div class="fs both"><span class="k">どちらでも可</span><b>面談予約</b><small>面談日を設定</small></div>
+        <div class="fs iv"><span class="k">面談者</span><b>面談</b><small>「面談済み」にする</small></div>
+        <div class="fs iv"><span class="k">面談者</span><b>YES／NO</b><small>継続可否の判断</small></div>
+        <div class="fs iv"><span class="k">面談者</span><b>LINE締結</b><small>YESの方と契約</small></div>
+        <div class="fs iv"><span class="k">面談者</span><b>1ON1</b><small>日程設定と実施記録</small></div>
+      </div>
+      <div class="legend"><span class="l-op">運用者の担当</span><span class="l-iv">面談者の担当</span><span class="l-both">どちらが行っても可</span></div>
+      <div class="box tip"><b class="t">ポイント</b>システム上で操作すると、操作日とともに自動で記録されます。「数字管理」の実績は手で集計する必要はありません。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="ログイン">
+      <div class="chap-head"><span class="chap-no">2</span><h2>ログイン</h2></div>
+      <p>システムのURLを開くとログイン画面が表示されます。ユーザーIDとパスワードは管理者から受け取ってください。</p>
+      <div class="duo">
+        <div>
+          <div class="shot"><div class="scr narrow">
+            <div class="scr-bar"><i></i><i></i><i></i><span>顧客管理システム</span></div>
+            <div class="scr-in" style="justify-items:center;padding:22px 12px;">
+              <div class="m-card" style="width:290px;gap:9px;padding:18px;">
+                <div class="m-title" style="font-size:15px;">顧客管理システム</div>
+                <div class="m-lab">ユーザーID <span class="pin">1</span><span class="m-inp hl">sakura01</span></div>
+                <div class="m-lab">パスワード <span class="pin">2</span><span class="m-inp">●●●●</span></div>
+                <div style="font-size:12px;display:flex;gap:6px;align-items:center;"><span class="pin">3</span><span class="chk on">✓</span>30日以内は次回からパスワード入力を省略する</div>
+                <div style="display:flex;gap:6px;align-items:center;"><span class="pin">4</span><span class="m-btn p" style="flex:1;justify-content:center;">ログイン</span></div>
+              </div>
+            </div>
+          </div></div>
+          <p class="cap">ログイン画面（イメージ）</p>
+        </div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>ユーザーIDを入力します。</span></li>
+          <li><span class="pin">2</span><span>パスワードを入力します。</span></li>
+          <li><span class="pin">3</span><span>チェックを入れておくと、30日間はパスワード入力を省略できます。</span></li>
+          <li><span class="pin">4</span><span>「ログイン」を押します（<span class="kbd">Enter</span>キーでも可）。</span></li>
+        </ol>
+      </div>
+      <div class="box warn"><b class="t">注意</b>共用のパソコンでは③のチェックを外し、作業後は右上の「ログアウト」を押してください。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="画面構成">
+      <div class="chap-head"><span class="chap-no">3</span><h2>画面構成</h2></div>
+      <p>ログイン後、画面上部にタブが並びます。タブを押すと画面が切り替わります。</p>
+      <div class="shot"><div class="scr">
+        <div class="scr-bar"><i></i><i></i><i></i><span>顧客管理システム</span></div>
+        <div class="m-head">
+          <span class="m-brand">顧客管理システム</span>
+          <span class="pin">1</span>
+          <span class="m-tab on">新規登録</span><span class="m-tab">顧客一覧</span><span class="m-tab">未対応リスト</span><span class="m-tab">1ON1管理</span><span class="m-tab">重複リスト</span><span class="m-tab">数字管理</span>
+          <span class="m-right"><span class="pin">2</span><span class="m-btn sm hl">↩ 元に戻す（2）</span><span>佐倉（面談担当）</span><span class="pin">3</span><span class="m-btn sm">ログアウト</span></span>
+        </div>
+        <div class="scr-in"><div class="m-card" style="min-height:60px;"><span class="m-note">選択したタブの内容が表示されます</span></div></div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span><b>タブ</b>：役割によって表示されるタブが異なります（下表参照）。</span></li>
+        <li><span class="pin">2</span><span><b>元に戻す</b>：直前に保存した操作を1件ずつ取り消せます。括弧内は取り消し可能な件数です。</span></li>
+        <li><span class="pin">3</span><span><b>ログアウト</b>：システムからログアウトします。</span></li>
+      </ol>
+      <h3>タブの用途</h3>
+      <div class="tbl-wrap"><table class="doc">
+        <thead><tr><th>タブ</th><th>用途</th><th class="c">運用者</th><th class="c">面談者</th></tr></thead>
+        <tbody>
+          <tr><td><b>新規登録</b></td><td>応募者を貼り付けで一括登録</td><td class="c yes">主に使用</td><td class="c no">必要時</td></tr>
+          <tr><td><b>顧客一覧</b></td><td>登録済みの全顧客の検索・編集</td><td class="c yes">主に使用</td><td class="c yes">主に使用</td></tr>
+          <tr><td><b>未対応リスト</b></td><td>対応が完了していない自分の担当顧客の一覧（まとめて検索あり）。面談者は「今日の面談」「今日の1ON1」もここに表示</td><td class="c yes">毎日</td><td class="c yes">毎日</td></tr>
+          <tr><td><b>1ON1管理</b></td><td>面談済みの方の1ON1の管理（最上部に「今日の1ON1」）</td><td class="c no">非表示</td><td class="c yes">主に使用</td></tr>
+          <tr><td><b>重複リスト</b></td><td>同じIDで複数回登録された顧客の一覧</td><td class="c">必要時</td><td class="c">必要時</td></tr>
+          <tr><td><b>数字管理</b></td><td>実績と目標の確認。面談者は「面談カレンダー」もここに表示</td><td class="c">必要時</td><td class="c yes">毎日</td></tr>
+        </tbody>
+      </table></div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="基本ルール">
+      <div class="chap-head"><span class="chap-no">4</span><h2>基本ルール</h2></div>
+      <h3>1. 変更は「まとめて保存」で確定する</h3>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>未対応リスト</span></div>
+          <div class="scr-in">
+            <div class="m-card">
+              <div class="m-save"><span class="cnt y">2件 変更あり</span><span class="m-btn sm">変更を取り消す</span><span class="pin">2</span><span class="m-btn p hl">まとめて保存</span></div>
+              <table class="m-tbl">
+                <thead><tr><th>名前</th><th>ステータス</th></tr></thead>
+                <tbody>
+                  <tr class="dirty"><td><span class="pin">1</span> 佐倉 花子</td><td><span class="m-sel">公式ライン追加</span></td></tr>
+                  <tr class="dirty"><td>山田 太郎</td><td><span class="m-sel">面談予約</span> <span class="m-inp">11/20</span></td></tr>
+                  <tr><td>鈴木 美紀</td><td><span class="m-sel">（未設定）</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>変更した行は<b>黄色</b>で表示されます。黄色は未保存の状態です。</span></li>
+          <li><span class="pin">2</span><span>変更が終わったら<b>「まとめて保存」</b>を押します。黄色が消えれば保存完了です。</span></li>
+        </ol>
+      </div>
+      <div class="box warn"><b class="t">注意</b>保存せずに別のタブへ移動すると、変更内容は破棄されます。なお、顧客一覧の「備考」（✏️）のみ入力と同時に保存されます。</div>
+      <h3>2. 誤って保存した場合は「元に戻す」</h3>
+      <p>画面右上の「↩ 元に戻す」で、自分が保存した操作を新しいものから1件ずつ取り消せます。対象は<b>自分の直近10件・7日以内</b>の操作です。その後に他のメンバーが同じ顧客を変更している場合は取り消せません。</p>
+      <h3>3. 最新の情報を表示するには「再読込」</h3>
+      <p>他のメンバーの変更を反映するには、表の右上の「再読込」または <span class="kbd">F5</span> を押してください。スプレッドシートを直接編集した内容は、反映まで最大3分ほどかかります。</p>
+      <div class="box tip"><b class="t">ポイント</b>システムが更新されてもURLは変わりません。いつものURLを開いて <span class="kbd">F5</span> を押せば最新版になります。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="ステータス一覧">
+      <div class="chap-head"><span class="chap-no">5</span><h2>ステータス一覧</h2></div>
+      <p>ステータスは顧客の現在の進捗を表します。色で区別されています。</p>
+      <div class="tbl-wrap"><table class="doc">
+        <thead><tr><th>表示</th><th>意味</th></tr></thead>
+        <tbody>
+          <tr><td><span class="scr inline"><span class="st st-line">公式ライン追加</span></span></td><td>公式LINEを追加済み</td></tr>
+          <tr><td><span class="scr inline"><span class="st st-yoyaku">面談予約</span></span></td><td>面談日が決定済み（面談予定日を入力）</td></tr>
+          <tr><td><span class="scr inline"><span class="st st-zumi">面談済み</span></span></td><td>面談を実施済み</td></tr>
+          <tr><td><span class="scr inline"><span class="st st-gray">辞退/ﾌﾞﾛｯｸ</span></span></td><td>辞退・連絡不通・ブロック（キャンセルもこのステータス）</td></tr>
+          <tr><td><span class="scr inline"><span class="st st-gray">垢バン/否認</span></span></td><td>アカウント停止・応募否認</td></tr>
+          <tr><td><span class="scr inline"><span class="st st-ng">対応不可</span></span></td><td>対応できない案件</td></tr>
+        </tbody>
+      </table></div>
+      <p>顧客一覧の<b>薄い赤の行</b>は重複あり（同一IDが他にも存在）、<b>オレンジの行</b>は面談済みかつ1ON1済みの顧客です。</p>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="用語集">
+      <div class="chap-head"><span class="chap-no">6</span><h2>用語集</h2></div>
+      <dl class="dict">
+        <div><dt>担当者</dt><dd>スプレッドシートM列の名前。顧客を登録した運用者の名前が入ります。</dd></div>
+        <div><dt>面談担当</dt><dd>その顧客と面談する人。運用者ごとに固定の面談担当が設定されています。</dd></div>
+        <div><dt>運用アカウント</dt><dd>応募を受け付けたアカウント名。</dd></div>
+        <div><dt>面談予約</dt><dd>面談日を設定すること。数字管理では「アポ予定数（予約）」「面談予約数」として集計します。</dd></div>
+        <div><dt>面談済み（アポ済）</dt><dd>面談を実施したこと。実際の面談日（R列）の月で集計します。</dd></div>
+        <div><dt>YES／NO</dt><dd>面談後の継続可否の結果。</dd></div>
+        <div><dt>LINE締結</dt><dd>YESの方とLINEで契約したこと。数字管理では「採用数」として集計します。</dd></div>
+        <div><dt>1ON1</dt><dd>LINE締結後の個別面談。日程を入れると「1ON1予約」、実施後に「1ON1済み」。</dd></div>
+        <div><dt>LINE名</dt><dd>LINE上の表示名。登録名と異なり判別しにくい方のために、メモとして登録できます。</dd></div>
+        <div><dt>重複</dt><dd>同一IDが複数回登録されている状態。応募数に含めるため、登録自体は行われます。</dd></div>
+        <div><dt>まとめて保存</dt><dd>変更した行（黄色）を一括で保存するボタン。</dd></div>
+        <div><dt>まとめて検索</dt><dd>アカウント名（ID）を複数貼り付けて、該当する顧客を一度に表示する機能。未対応リストと顧客一覧にあります。</dd></div>
+        <div><dt>今日の1ON1</dt><dd>1ON1日が当日の方の一覧。1ON1管理の最上部と、未対応リストの「今日の面談」の下に表示されます。</dd></div>
+        <div><dt>ギャップ</dt><dd>現状 − 今日までの目標。マイナス（赤字）は目標ペースに対して遅れていることを示します。</dd></div>
+      </dl>
+      <button class="got" type="button">確認した</button>
+    </article>
+    <div class="pager"><span></span><button type="button" data-go="operator">運用者向けへ →</button></div>
+  </section>
+
+  <!-- =====================================================================
+       運用者向け
+       ===================================================================== -->
+  <section class="page" data-page="operator" aria-label="運用者向け">
+    <div class="hero">
+      <div class="kicker">運用者向け</div>
+      <h1>運用者の操作</h1>
+      <p class="lead">運用者の担当範囲は、<b>応募者の登録、公式LINEの追加、面談日の設定</b>までです。日常的に使うのは「新規登録」と「未対応リスト」です。</p>
+      <div class="flow">
+        <div class="fs op"><span class="k">STEP 1</span><b>新規登録</b><small>応募内容を貼り付けて登録</small></div>
+        <div class="fs op"><span class="k">STEP 2</span><b>未対応リスト</b><small>LINE追加・面談予約に更新</small></div>
+        <div class="fs"><span class="k">STEP 3</span><b>数字管理</b><small>自分の実績を確認</small></div>
+      </div>
+    </div>
+
+    <article class="chap" data-title="応募者の登録">
+      <div class="chap-head"><span class="chap-no">1</span><h2>応募者の登録</h2><span class="where">タブ：<b>新規登録</b></span></div>
+      <p>応募メッセージの「名前・ID・年代・地域」を貼り付けるだけで登録できます。複数名分をまとめて貼り付けることも可能です。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>新規登録</span></div>
+          <div class="scr-in">
+            <div class="m-card">
+              <div class="m-row" style="justify-content:space-between;"><span class="m-title">まとめ入力</span><span class="m-note">担当者：緑川（固定）／応募日：今日で固定／NO：自動採番</span></div>
+              <div class="m-row">
+                <span class="pin">1</span><span class="m-lab">使用案件名<span class="m-sel hl">投稿作成＋SNS運用</span></span>
+                <span class="pin">2</span><span class="m-lab">使用アカウント<span style="display:flex;gap:4px;align-items:center;"><span class="m-sel hl">アカウントA</span><span class="m-link">＋追加</span></span></span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:flex-start;"><span class="pin">3</span><div class="m-area hl" style="flex:1;">名前：佐倉 花子
+ID：hana_s01
+年代：20
+地域：東京
+
+名前：山田 太郎
+ID：taro_y88
+年代：30代
+地域：大阪府</div></div>
+              <div class="m-row"><span class="pin">4</span><span class="m-btn p hl">登録する</span><span class="m-btn">＋ 次の人の項目を追加</span><span class="m-btn">クリア</span></div>
+            </div>
+            <div class="m-card">
+              <div class="m-title">解析結果 <span class="m-note">2件</span></div>
+              <table class="m-tbl">
+                <thead><tr><th>状態</th><th>名前</th><th>ID</th><th>年代</th><th>地域</th><th>アカウント</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="pin">5</span> <span class="m-badge bd-ok">OK</span></td><td>佐倉 花子</td><td>hana_s01</td><td>20</td><td>東京</td><td>アカウントA</td></tr>
+                  <tr><td><span class="m-badge bd-dup">重複（登録されます）</span></td><td>山田 太郎</td><td>taro_y88</td><td>30</td><td>大阪</td><td>アカウントA</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>使用案件名を選択します。</span></li>
+          <li><span class="pin">2</span><span>応募を受け付けた使用アカウントを選択します。一覧にない場合は「＋追加」で登録できます。</span></li>
+          <li><span class="pin">3</span><span>入力欄に貼り付けます。複数名の場合は、1名ごとに<b>空行を1行</b>挟みます。「＋ 次の人の項目を追加」で入力用の書式が追加されます。</span></li>
+          <li><span class="pin">4</span><span>「登録する」を押すと登録が完了します。</span></li>
+          <li><span class="pin">5</span><span>解析結果が表示されます。「OK」であれば正常に登録されています。</span></li>
+        </ol>
+      </div>
+      <div class="box tip"><b class="t">入力のルール</b>
+        <ul>
+          <li>年代は数字のみで構いません。「30代」「25歳」と入力しても自動で「30」「25」に整えられます。</li>
+          <li>地域は「東京」「大阪」のように入力します。都・府・県は自動で省かれます（北海道を除く）。</li>
+          <li>担当者（ログイン中の本人）、応募日（当日）、NOは自動で入力されます。</li>
+        </ul>
+      </div>
+      <div class="box warn"><b class="t">「重複（登録されます）」と表示された場合</b>同じIDの顧客が過去に登録されています。応募数に含めるため登録は行われ、「重複リスト」タブで確認できます。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="LINE追加・面談予約への更新">
+      <div class="chap-head"><span class="chap-no">2</span><h2>LINE追加・面談予約への更新</h2><span class="where">タブ：<b>未対応リスト</b></span></div>
+      <p>未対応リストには、<b>自分の担当顧客のうち対応が完了していない方のみ</b>が表示されます。ここでステータスを更新します。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>未対応リスト</span></div>
+          <div class="scr-in">
+            <div class="m-card">
+              <div class="m-row"><span class="m-lab">フリーワード（名前・ID）<span class="m-inp ph" style="width:160px;">検索...</span></span><span style="margin-left:auto;display:flex;gap:6px;align-items:center;"><span class="m-note">12件</span><span class="pin">4</span><span class="m-btn p sm hl">まとめて保存</span><span class="m-btn sm">再読込</span></span></div>
+            </div>
+            <div class="m-card" style="padding:0;overflow:hidden;">
+              <table class="m-tbl">
+                <thead><tr><th>NO</th><th>応募日</th><th>名前</th><th>ID</th><th>ステータス／面談予定日</th></tr></thead>
+                <tbody>
+                  <tr class="dirty"><td>11042</td><td>11/10</td><td>佐倉 花子 <span class="sub">担当者</span></td><td>hana_s01</td><td><span class="pin">1</span> <span class="m-sel hl" style="background:#D1FAE5;">公式ライン追加</span> <span class="m-inp">11/12 📅</span></td></tr>
+                  <tr class="dirty"><td>11040</td><td>11/09</td><td>小林 優 <span class="sub">担当者</span></td><td>yu_k2</td><td><span class="pin">2</span> <span class="m-sel hl" style="background:#FFEDD5;">面談予約</span> <span class="m-inp hl">11/20 📅</span></td></tr>
+                  <tr class="dirty"><td>11031</td><td>11/07</td><td>田中 健 <span class="sub">担当者</span></td><td>ken_t</td><td><span class="pin">3</span> <span class="m-sel">辞退/ﾌﾞﾛｯｸ</span></td></tr>
+                  <tr><td>11028</td><td>11/06</td><td>伊藤 咲 <span class="sub">担当者</span></td><td>saki_i</td><td><span class="m-sel">（未設定）</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>公式LINEを追加してもらったら<b>「公式ライン追加」</b>にします。隣にLINE追加日の欄が表示されます（空欄の場合は当日の日付）。</span></li>
+          <li><span class="pin">2</span><span>面談日が決まったら<b>「面談予約」</b>にし、面談予定日を入力します。「11/20」の形式で入力するか📅で選択します。<span class="mark">面談予約の場合、日付は必須</span>です。</span></li>
+          <li><span class="pin">3</span><span>辞退・連絡不通の方は<b>「辞退/ﾌﾞﾛｯｸ」</b>にします。</span></li>
+          <li><span class="pin">4</span><span>最後に「まとめて保存」を押します。</span></li>
+        </ol>
+      </div>
+      <div class="box tip"><b class="t">補足</b>
+        <ul>
+          <li>「面談済み」「辞退/ﾌﾞﾛｯｸ」「対応不可」「垢バン/否認」にした顧客は、対応完了として未対応リストから外れます（顧客一覧には残ります）。</li>
+          <li>名前の横の小さな表示は、リストに表示されている理由です。「担当者」＝自分が登録した顧客、「運用者：○○」＝紐づいた運用者の顧客、「追加」＝面談担当に自分が指定された顧客。</li>
+          <li>重複ありの顧客は未対応リストには表示されません。</li>
+        </ul>
+      </div>
+
+      <h3>複数名をまとめて更新する（まとめて検索）</h3>
+      <p>LINE追加や面談予約を複数名分まとめて入れる場合は、「まとめて検索」を使います。1名ずつ検索する必要がなく、保存も1回で済みます。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>未対応リスト</span></div>
+          <div class="scr-in">
+            <div class="m-card">
+              <div class="m-row" style="align-items:baseline;"><span class="m-title">まとめて検索</span><span class="m-note">アカウント名（ID）を1行に1人ずつ貼り付けて「検索する」。名前でも探せます。</span></div>
+              <div style="display:flex;gap:6px;align-items:flex-start;"><span class="pin">1</span><div class="m-area hl" style="flex:1;">hana_s01
+yu_k2
+ken_t
+taro_y88</div></div>
+              <div class="m-row" style="align-items:center;"><span class="pin">2</span><span class="m-btn p hl">検索する</span><span class="m-btn">クリア（全員表示にもどす）</span></div>
+              <div class="m-row" style="align-items:center;font-size:12px;"><span class="pin">3</span><b style="color:#334155;">4件中 3件 見つかりました</b><b style="color:#DC2626;">見つからない：</b><span class="m-badge bd-dup">taro_y88</span></div>
+            </div>
+            <div class="m-card" style="padding:0;overflow:hidden;">
+              <div class="m-save" style="padding:8px 10px;"><span class="m-note">まとめて検索の結果 3 件</span><span class="pin">5</span><span class="m-btn p sm hl">まとめて保存（3）</span></div>
+              <table class="m-tbl">
+                <thead><tr><th>NO</th><th>名前</th><th>ID</th><th>ステータス／面談予定日</th></tr></thead>
+                <tbody>
+                  <tr class="dirty"><td>11042</td><td>佐倉 花子</td><td>hana_s01</td><td><span class="pin">4</span> <span class="m-sel" style="background:#D1FAE5;">公式ライン追加</span> <span class="m-inp">11/15 📅</span></td></tr>
+                  <tr class="dirty"><td>11040</td><td>小林 優</td><td>yu_k2</td><td><span class="m-sel" style="background:#FFEDD5;">面談予約</span> <span class="m-inp">11/20 📅</span></td></tr>
+                  <tr class="dirty"><td>11031</td><td>田中 健</td><td>ken_t</td><td><span class="m-sel" style="background:#D1FAE5;">公式ライン追加</span> <span class="m-inp">11/15 📅</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>アカウント名（ID）を1行に1名ずつ貼り付けます。名前でも検索できます。</span></li>
+          <li><span class="pin">2</span><span>「検索する」を押すと、該当する顧客だけが下の表に表示されます。</span></li>
+          <li><span class="pin">3</span><span>見つかった件数が表示されます。見つからなかったアカウント名は赤字で表示されます。</span></li>
+          <li><span class="pin">4</span><span>表示された顧客のステータスと日付を入力します。</span></li>
+          <li><span class="pin">5</span><span>「まとめて保存」を1回押すと、全員分が保存されます。元の表示に戻すには「クリア」を押します。</span></li>
+        </ol>
+      </div>
+      <div class="box tip"><b class="t">検索のルール</b>
+        <ul>
+          <li>大文字・小文字、空白の違いは区別しません（完全一致で検索します）。</li>
+          <li>新規登録の書式（名前：／ID：）のまま貼り付けても検索できます。年代・地域などの行は使われません。</li>
+          <li><b>見つからない</b>（赤）＝顧客リストに存在しないアカウント名、<b>対象外</b>（黄）＝存在するが未対応リストに出ない顧客（面談済み・辞退・重複など）です。</li>
+        </ul>
+      </div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="顧客一覧での検索・編集">
+      <div class="chap-head"><span class="chap-no">3</span><h2>顧客一覧での検索・編集</h2><span class="where">タブ：<b>顧客一覧</b></span></div>
+      <p>登録済みの全顧客を表示する画面です。上部の条件で絞り込んで検索します。</p>
+      <div class="shot"><div class="scr" style="min-width:760px;">
+        <div class="scr-bar"><i></i><i></i><i></i><span>顧客一覧</span></div>
+        <div class="scr-in">
+          <div class="m-card"><div class="m-row">
+            <span class="pin">1</span><span class="m-lab">フリーワード（名前・ID・アカウント名）<span class="m-inp hl" style="width:150px;">佐倉</span></span>
+            <span class="m-lab">媒体<span class="m-sel">すべて</span></span><span class="m-lab">担当者<span class="m-sel">緑川</span></span><span class="m-lab">ステータス<span class="m-sel">すべて</span></span><span class="m-lab">対象月<span class="m-sel">2026年11月</span></span>
+            <span style="margin-left:auto;display:flex;gap:6px;"><span class="m-btn p sm dim">まとめて保存</span><span class="m-btn sm">再読込</span></span>
+          </div></div>
+          <div class="m-card" style="padding:0;overflow:hidden;">
+            <table class="m-tbl">
+              <thead><tr><th>NO</th><th>応募日</th><th>名前</th><th>ID</th><th>担当者</th><th>ステータス／面談予定日</th><th>備考</th><th>重複</th><th>編集</th></tr></thead>
+              <tbody>
+                <tr><td>11042</td><td>11/10</td><td>佐倉 花子</td><td>hana_s01</td><td>緑川</td><td><span class="pin">2</span> <span class="m-sel" style="background:#D1FAE5;">公式ライン追加</span></td><td><span class="pin">3</span> <span class="m-link">✏️ 夜間連絡可</span></td><td></td><td><span class="pin">4</span> <span class="m-btn sm hl">編集</span></td></tr>
+                <tr class="dup"><td>11038</td><td>11/09</td><td>山田 太郎</td><td>taro_y88</td><td>緑川</td><td><span class="m-sel">（未設定）</span></td><td><span class="m-link">＋備考</span></td><td><span class="m-badge bd-dup">あり</span></td><td><span class="m-btn sm">編集</span></td></tr>
+                <tr><td>11021</td><td>11/05</td><td>大野 舞</td><td>mai_o</td><td>他の運用者</td><td><span class="st st-yoyaku">面談予約</span> 11/18</td><td class="sub">―</td><td></td><td><span class="pin">5</span> <span class="m-btn sm">面談担当</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span>名前・ID・アカウント名の一部で検索できます。媒体・担当者・ステータス・対象月（応募月）でも絞り込めます。</span></li>
+        <li><span class="pin">2</span><span><b>自分の担当顧客</b>は、ステータスと面談予定日をこの画面で直接変更できます。変更後は「まとめて保存」を押します。</span></li>
+        <li><span class="pin">3</span><span><b>備考</b>：✏️（未入力の場合は「＋備考」）からメモを入力できます。辞退理由などの記録に使います。入力と同時に保存されます。</span></li>
+        <li><span class="pin">4</span><span><b>編集</b>：名前・ID・年代・地域・案件名・アカウント・応募金額などを変更できます。下に表示される編集欄で変更し「保存する」を押します。</span></li>
+        <li><span class="pin">5</span><span>他のメンバーの担当顧客は、<b>面談担当のみ</b>変更できます。</span></li>
+      </ol>
+      <div class="box warn"><b class="t">注意</b>顧客一覧はデータ量が多いため、表示に時間がかかる場合があります。「処理中…」の表示が消えるまでお待ちください。</div>
+      <div class="box tip"><b class="t">顧客一覧のまとめて検索</b>顧客一覧の上部にも「まとめて検索」があります。使い方は未対応リストと同じですが、<b>全チームの顧客から検索</b>し、上部の絞り込み（対象月など）は使いません。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="重複リストの確認">
+      <div class="chap-head"><span class="chap-no">4</span><h2>重複リストの確認</h2><span class="where">タブ：<b>重複リスト</b></span></div>
+      <p>同じIDで複数回登録された顧客を、チーム全体分表示する閲覧専用の画面です。「重複元NO」は最初に登録されたときのNOです。過去の対応履歴を確認する際は、顧客一覧でこのNOを検索してください。</p>
+      <div class="shot"><div class="scr">
+        <div class="scr-bar"><i></i><i></i><i></i><span>重複リスト</span></div>
+        <div class="scr-in"><div class="m-card" style="padding:0;overflow:hidden;">
+          <table class="m-tbl">
+            <thead><tr><th>NO</th><th>応募日</th><th>名前</th><th>ID</th><th>担当者</th><th>アカウント</th><th>重複元NO</th></tr></thead>
+            <tbody><tr><td>11038</td><td>11/09</td><td>山田 太郎</td><td>taro_y88</td><td>緑川</td><td>アカウントA</td><td><b>10512</b></td></tr></tbody>
+          </table>
+        </div></div>
+      </div></div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="実績の確認">
+      <div class="chap-head"><span class="chap-no">5</span><h2>実績の確認</h2><span class="where">タブ：<b>数字管理</b></span></div>
+      <p>「見る単位」で「個別」を選び、自分の名前を選択すると、担当顧客の実績が表示されます。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>数字管理</span></div>
+          <div class="scr-in">
+            <div class="m-card"><div class="m-row">
+              <span class="m-lab">表示単位<span style="display:flex;gap:4px;"><span class="m-btn sm p">月次</span><span class="m-btn sm">四半期</span></span></span>
+              <span class="m-lab">月<span class="m-sel">11月</span></span>
+              <span class="pin">1</span><span class="m-lab">見る単位<span style="display:flex;gap:4px;"><span class="m-btn sm">グループ</span><span class="m-btn sm p hl">個別</span></span></span>
+              <span class="m-lab">人<span class="m-sel">緑川</span></span>
+            </div></div>
+            <div class="m-card" style="padding:0;overflow:hidden;">
+              <table class="m-tbl">
+                <thead><tr><th>指標</th><th>目標（月）</th><th>現状</th><th>ギャップ</th><th>達成率</th><th>今日までの目標</th></tr></thead>
+                <tbody>
+                  <tr><td>応募数</td><td>60</td><td><b>26</b></td><td>+2</td><td>―</td><td>24</td></tr>
+                  <tr><td>LINE追加数</td><td>40</td><td><b>13</b></td><td><span class="pin">2</span> <span class="red">−3</span></td><td>50%</td><td>16</td></tr>
+                  <tr><td>アポ予定数（予約）</td><td>20</td><td><b>8</b></td><td>0</td><td>62%</td><td>8</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>「個別」を押して自分の名前を選択します。月次／四半期の切り替えも可能です。</span></li>
+          <li><span class="pin">2</span><span>ギャップが<b>赤字</b>の場合、今日までの目標に届いていないことを示します。</span></li>
+        </ol>
+      </div>
+      <div class="tbl-wrap"><table class="doc">
+        <thead><tr><th>項目</th><th>説明</th></tr></thead>
+        <tbody>
+          <tr><td><b>現状</b></td><td>現時点の実績</td></tr>
+          <tr><td><b>今日までの目標</b></td><td>月の目標 ×（今日までの日数 ÷ 月の日数）。日割りの目安</td></tr>
+          <tr><td><b>ギャップ</b></td><td>現状 − 今日までの目標。マイナスは赤字で表示</td></tr>
+          <tr><td><b>達成率（転換率）</b></td><td>前の段階に対する割合（例：LINE追加数 ÷ 応募数）</td></tr>
+        </tbody>
+      </table></div>
+      <div class="box tip"><b class="t">補足</b>アポ予定数（予約）は「面談予約にした日」で集計します。<b>予約を入れるたびに1件加算され、キャンセルしても減りません</b>。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="よくある質問（運用者）">
+      <div class="chap-head"><span class="chap-no">6</span><h2>よくある質問</h2></div>
+      <details class="qa"><summary>誤って保存してしまった</summary><div class="a"><p>画面右上の「↩ 元に戻す」を押してください。1回につき1件ずつ取り消されます。</p></div></details>
+      <details class="qa"><summary>登録した顧客が未対応リストに表示されない</summary><div class="a"><p>重複ありの顧客、およびステータスが「面談済み」「辞退/ﾌﾞﾛｯｸ」等の顧客は表示されません。顧客一覧で検索してください。登録直後の場合は「再読込」もお試しください。</p></div></details>
+      <details class="qa"><summary>「面談予約」にしたが保存できない</summary><div class="a"><p>面談予定日が未入力の場合は保存できません。日付を入力してから「まとめて保存」を押してください。</p></div></details>
+      <details class="qa"><summary>地域の入力でエラーになる</summary><div class="a"><p>都道府県名（「東京」「神奈川」など）のみ入力してください。市区町村は入力できません。不明な場合は空欄でも登録できます。</p></div></details>
+      <details class="qa"><summary>まとめて検索で「見つからない」「対象外」と表示される</summary><div class="a"><p>「見つからない」はアカウント名が顧客リストに存在しません。綴りを確認してください。「対象外」は顧客リストには存在しますが、面談済み・辞退・重複などで未対応リストに出ない顧客です。顧客一覧のまとめて検索で確認できます。</p></div></details>
+      <details class="qa"><summary>使用するアカウントが選択肢にない</summary><div class="a"><p>新規登録画面の「使用アカウント」横の「＋追加」から、アカウント名を入力して「追加」を押してください。</p></div></details>
+      <button class="got" type="button">確認した</button>
+    </article>
+    <div class="pager"><button type="button" data-go="start">← 共通</button><button type="button" data-go="interviewer">面談者向けへ →</button></div>
+  </section>
+
+  <!-- =====================================================================
+       面談者向け
+       ===================================================================== -->
+  <section class="page" data-page="interviewer" aria-label="面談者向け">
+    <div class="hero">
+      <div class="kicker">面談者向け</div>
+      <h1>面談者の操作</h1>
+      <p class="lead">面談者の担当範囲は、<b>面談の実施、結果（YES／NO・LINE締結）の入力、1ON1までの管理</b>です。1日の主な流れは以下のとおりです。</p>
+      <div class="flow">
+        <div class="fs iv"><span class="k">始業時</span><b>今日の面談を確認</b><small>未対応リストの最上部</small></div>
+        <div class="fs iv"><span class="k">面談後</span><b>結果を入力</b><small>YES／NO → LINE締結</small></div>
+        <div class="fs iv"><span class="k">随時</span><b>面談カレンダー</b><small>結果待ち・日程変更</small></div>
+        <div class="fs iv"><span class="k">LINE締結後</span><b>1ON1管理</b><small>1ON1日の設定。当日は「今日の1ON1」で記録</small></div>
+      </div>
+    </div>
+
+    <article class="chap" data-title="今日の面談">
+      <div class="chap-head"><span class="chap-no">1</span><h2>今日の面談</h2><span class="where">タブ：<b>未対応リスト</b>（最上部）</span></div>
+      <p>未対応リストの最上部に「今日の面談」が表示されます。面談日が当日の顧客のみが対象です。面談後、ここで結果を入力します。</p>
+      <div class="shot"><div class="scr" style="min-width:780px;">
+        <div class="scr-bar"><i></i><i></i><i></i><span>未対応リスト</span></div>
+        <div class="scr-in">
+          <div class="m-card" style="border-left:4px solid #5B6B8C;">
+            <div class="m-save"><span class="m-title" style="font-size:15px;">今日の面談 <span class="m-note">11月12日（木）</span></span><span class="m-badge" style="background:#F1F5F9;">全 3 件</span><span class="m-badge" style="background:#EEF3FB;color:#1D4ED8;">済み 1</span><span class="cnt y">2件 変更あり</span><span class="m-btn sm">変更を取り消す</span><span class="pin">5</span><span class="m-btn p hl">まとめて保存</span></div>
+            <table class="m-tbl">
+              <thead><tr><th>名前</th><th>運用者（担当者）</th><th>ステータス</th><th>面談結果</th><th>日時変更・キャンセル</th></tr></thead>
+              <tbody>
+                <tr class="dirty"><td><div class="nm">佐倉 花子</div><div><span class="line-tag">LINE：はな ✏️</span></div><div class="sub">アカウント：hana_s01</div></td><td>緑川</td><td><span class="st st-yoyaku">面談予約</span></td><td><span class="pin">1</span> <span class="tb b-done on">✓ 面談済み</span> <span class="tb b-yes on hl">✓ YES</span> <span class="tb b-no">NO</span> <span class="pin">2</span> <span class="tb b-line on hl">✓ LINE締結</span></td><td><span class="m-inp">📅</span> <span class="tb b-cancel">キャンセル</span></td></tr>
+                <tr class="dirty"><td><div class="nm">小林 優</div><div><span class="line-add">＋ LINE名を入れる</span></div><div class="sub">アカウント：yu_k2</div></td><td>緑川</td><td><span class="st st-yoyaku">面談予約</span></td><td><span class="tb b-done">面談済み</span> <span class="tb b-yes">YES</span> <span class="tb b-no">NO</span></td><td><span class="pin">3</span> <span class="m-inp hl">11/15 📅</span> <span class="m-note">→ 11/15 に変更</span></td></tr>
+                <tr><td><div class="nm">伊藤 咲</div><div class="sub">アカウント：saki_i</div></td><td>青木</td><td><span class="st st-yoyaku">面談予約</span></td><td><span class="tb b-done">面談済み</span> <span class="tb b-yes">YES</span> <span class="tb b-no">NO</span></td><td><span class="m-inp">📅</span> <span class="pin">4</span> <span class="tb b-cancel hl">キャンセル</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span>面談後、<b>「YES」または「NO」</b>を押します。押すと「面談済み」にも自動でチェックが入ります（結果が未定の場合は「面談済み」のみでも可）。</span></li>
+        <li><span class="pin">2</span><span>YESにすると<b>「LINE締結」</b>ボタンが表示されます。契約が完了したら押します。</span></li>
+        <li><span class="pin">3</span><span>面談日が変更になった場合は、📅で新しい日付を選択します。</span></li>
+        <li><span class="pin">4</span><span>来られなかった方・辞退された方は<b>「キャンセル」</b>を押します。ステータスが「辞退/ﾌﾞﾛｯｸ」になります。</span></li>
+        <li><span class="pin">5</span><span>最後に「まとめて保存」を押します。面談カレンダー・数字管理・1ON1管理にも反映されます。</span></li>
+      </ol>
+      <div class="box tip"><b class="t">ボタンの状態</b>未選択は枠線のみ、選択中は塗りつぶし＋✓で表示されます。もう一度押すと解除されます。</div>
+      <div class="box ok"><b class="t">LINE締結が当日に決まらない場合</b>YESでLINE締結が未完了の方は、決まるまで面談カレンダーの「結果待ち」に表示され続けます。決まった日にそこで入力してください。</div>
+      <div class="box tip"><b class="t">今日の1ON1</b>1ON1日が当日の方がいる場合は、「今日の面談」のすぐ下に「今日の1ON1」（紫の枠）が表示されます。操作方法は「5. 1ON1管理」を参照してください。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="LINE名の登録">
+      <div class="chap-head"><span class="chap-no">2</span><h2>LINE名の登録</h2><span class="where">今日の面談・面談カレンダー</span></div>
+      <p>登録名とLINE上の表示名が異なり、判別しにくい場合があります。その際はLINE名をメモとして登録できます。顧客リストの登録名は変更されません。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr narrow">
+          <div class="scr-bar"><i></i><i></i><i></i><span>今日の面談</span></div>
+          <div class="scr-in">
+            <div class="m-card">
+              <div><div class="nm">小林 優</div><div><span class="pin">1</span> <span class="line-add hl">＋ LINE名を入れる</span></div><div class="sub">アカウント：yu_k2</div></div>
+              <div style="border-top:1px dashed #E6E1D8;padding-top:8px;"><div class="nm">小林 優</div><div><span class="pin">2</span> <span class="line-tag">LINE：ゆう ✏️</span></div><div class="sub">アカウント：yu_k2</div></div>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>名前の下の「＋ LINE名を入れる」を押し、LINE上の表示名を入力します。</span></li>
+          <li><span class="pin">2</span><span>緑色の「LINE：〇〇」が表示されます。修正する場合はここを押します。最後に「まとめて保存」を押してください。</span></li>
+        </ol>
+      </div>
+      <p>登録したLINE名は、面談カレンダー・今日の面談・1ON1管理に表示されます。</p>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="面談予約の設定">
+      <div class="chap-head"><span class="chap-no">3</span><h2>面談予約の設定</h2><span class="where">タブ：<b>未対応リスト</b></span></div>
+      <p>今日の面談の下には、自分が面談担当で対応が完了していない顧客が表示されます。面談日が決まったら、ステータスを「面談予約」にして面談予定日を入力し、「まとめて保存」を押します。</p>
+      <div class="shot"><div class="scr">
+        <div class="scr-bar"><i></i><i></i><i></i><span>未対応リスト</span></div>
+        <div class="scr-in"><div class="m-card" style="padding:0;overflow:hidden;">
+          <table class="m-tbl">
+            <thead><tr><th>NO</th><th>名前</th><th>ID</th><th>ステータス／面談予定日</th></tr></thead>
+            <tbody>
+              <tr class="dirty"><td>11040</td><td>小林 優 <span class="sub">運用者：緑川</span></td><td>yu_k2</td><td><span class="pin">1</span> <span class="m-sel" style="background:#FFEDD5;">面談予約</span> <span class="pin">2</span> <span class="m-inp hl">11/20 📅</span></td></tr>
+              <tr><td>11033</td><td>森 彩香 <span class="sub">追加</span></td><td>aya_m</td><td><span class="m-sel" style="background:#D1FAE5;">公式ライン追加</span></td></tr>
+            </tbody>
+          </table>
+        </div></div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span>ステータスを「面談予約」にします。</span></li>
+        <li><span class="pin">2</span><span>面談予定日を入力します（必須）。当日になると「今日の面談」と面談カレンダーに表示されます。</span></li>
+      </ol>
+      <div class="box tip"><b class="t">補足</b>ここでステータスを「面談済み」にした場合も、面談カレンダーに自動でチェックが入ります。YES／NOは面談カレンダーで入力します。</div>
+      <div class="box tip"><b class="t">複数名をまとめて更新する場合</b>未対応リストの「まとめて検索」で、アカウント名を複数貼り付けて一度に表示できます。手順は運用者向け「2. LINE追加・面談予約への更新」を参照してください。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="面談カレンダー">
+      <div class="chap-head"><span class="chap-no">4</span><h2>面談カレンダー</h2><span class="where">タブ：<b>数字管理</b>（画面下部）</span></div>
+      <p>数字管理タブの下部に面談カレンダーがあります。1か月分の面談状況を一覧できます。</p>
+      <h3>カレンダーの表示</h3>
+      <div class="duo">
+        <div class="shot"><div class="scr" style="min-width:560px;">
+          <div class="scr-bar"><i></i><i></i><i></i><span>面談カレンダー</span></div>
+          <div class="scr-in">
+            <div class="m-row"><span class="m-title">面談カレンダー</span><span class="m-lab">年<span class="m-sel">2026</span></span><span class="m-lab">月<span class="m-sel">11月</span></span></div>
+            <div class="m-cal">
+              <div class="w">日</div><div class="w">月</div><div class="w">火</div><div class="w">水</div><div class="w">木</div><div class="w">金</div><div class="w">土</div>
+              <div class="d"><span class="dn">8</span></div>
+              <div class="d has"><span class="dn">9</span><div class="c-blue">面談2件</div><div class="c-green">済 2/2</div><div class="c-sky">YES 1</div><div class="c-slate">NO 1</div></div>
+              <div class="d has"><span class="dn">10</span><div class="c-blue">面談3件</div><div class="c-green">済 3/3</div><div class="c-sky">YES 2</div><div class="c-vio">採用 1</div></div>
+              <div class="d has"><span class="dn">11</span><div class="c-blue">面談1件</div><div class="c-gray">ｷｬﾝｾﾙ 1</div><div class="c-green">済 1/1</div></div>
+              <div class="d has sel"><span class="dn">12</span><div class="c-blue">面談3件</div><div class="c-green">済 1/3</div><div class="c-sky">YES 1</div><div class="c-pur">1ON1 1件</div></div>
+              <div class="d"><span class="dn">13</span></div>
+              <div class="d"><span class="dn">14</span></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="tbl-wrap"><table class="doc" style="min-width:0;">
+          <thead><tr><th>表示</th><th>意味</th></tr></thead>
+          <tbody>
+            <tr><td><b>面談○件</b></td><td>その日の面談件数（キャンセルを除く）</td></tr>
+            <tr><td><b>済 1/3</b></td><td>3件中1件が面談済み</td></tr>
+            <tr><td><b>ｷｬﾝｾﾙ</b></td><td>キャンセル件数</td></tr>
+            <tr><td><b>YES／NO</b></td><td>その日に入力した結果の件数</td></tr>
+            <tr><td><b>採用</b></td><td>その日にLINE締結した件数</td></tr>
+            <tr><td><b>1ON1 ○件</b></td><td>その日が1ON1日の件数</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <h3>日付を押すと、その日の詳細が表示されます</h3>
+      <div class="shot"><div class="scr" style="min-width:760px;">
+        <div class="scr-bar"><i></i><i></i><i></i><span>11月12日（木）</span></div>
+        <div class="scr-in">
+          <div class="m-save"><span class="m-title" style="font-size:16px;">11月12日（木）</span><span class="cnt y">3件 変更あり</span><span class="m-btn sm">変更を取り消す</span><span class="pin">6</span><span class="m-btn p sm hl">まとめて保存</span></div>
+          <div class="m-sub-h">この日の面談</div>
+          <div class="m-card" style="padding:0;overflow:hidden;">
+            <table class="m-tbl">
+              <thead><tr><th>名前</th><th class="c">面談済み</th><th class="c">YES</th><th class="c">NO</th><th>LINE締結</th><th class="c">キャンセル</th></tr></thead>
+              <tbody>
+                <tr class="dirty"><td><div class="nm">佐倉 花子</div><span class="line-tag">LINE：はな</span></td><td class="c"><span class="pin">1</span> <span class="chk on">✓</span></td><td class="c"><span class="chk on">✓</span></td><td class="c"><span class="chk"></span></td><td><span class="pin">2</span> <span class="chk on">✓</span> LINE締結</td><td class="c"><span class="tb b-cancel" style="opacity:.4;">✕ キャンセル</span></td></tr>
+                <tr class="dirty"><td><div class="nm">伊藤 咲</div><span class="line-add">＋ LINE名を入れる</span></td><td class="c"><span class="chk dis"></span></td><td class="c"><span class="chk dis"></span></td><td class="c"><span class="chk dis"></span></td><td class="sub">―</td><td class="c"><span class="pin">3</span> <span class="tb b-cancel on">✕ キャンセル</span></td></tr>
+                <tr class="dirty"><td><div class="nm">大野 舞</div><span class="st st-gray">辞退/ﾌﾞﾛｯｸ</span></td><td class="c"><span class="chk dis"></span></td><td class="c"><span class="chk dis"></span></td><td class="c"><span class="chk dis"></span></td><td class="sub">―</td><td><span class="pin">4</span> <b style="color:#C2410C;font-size:11.5px;">📅 日程変更</b> <span class="m-inp hl">11/19</span> <span class="m-note">やめる</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="m-sub-h">結果待ち（前の日から持ち越し）</div>
+          <div class="carry">
+            <table class="m-tbl">
+              <thead><tr><th>名前</th><th class="c">YES</th><th class="c">NO</th><th>LINE締結</th></tr></thead>
+              <tbody><tr><td><span class="pin">5</span> <b>森 彩香</b> <span class="sub">面談 11/10</span></td><td class="c"><span class="chk on">✓</span></td><td class="c"><span class="chk"></span></td><td><span class="chk"></span> LINE締結</td></tr></tbody>
+            </table>
+          </div>
+          <div class="m-sub-h" style="color:#7E22CE;">この日の1ON1</div>
+          <div class="oneb">
+            <table class="m-tbl">
+              <thead><tr><th>名前</th><th class="c">1ON1済み</th><th>1ON1日（変更）</th></tr></thead>
+              <tbody><tr><td><b>木村 玲</b></td><td class="c"><span class="chk"></span></td><td><span class="m-inp">11/12 📅</span></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span>面談した方の「面談済み」にチェックし、続けて YES または NO にチェックします。</span></li>
+        <li><span class="pin">2</span><span>YESの方は、契約が完了したら「LINE締結」にチェックします。</span></li>
+        <li><span class="pin">3</span><span>来られなかった方は「✕ キャンセル」を押します。保存するとステータスが「辞退/ﾌﾞﾛｯｸ」になります。</span></li>
+        <li><span class="pin">4</span><span>キャンセルした方の新しい面談日が決まったら、「📅 日程変更」で日付を選択します。保存すると、その日付で面談予約に戻ります。取り消す場合は「やめる」を押します。</span></li>
+        <li><span class="pin">5</span><span><b>結果待ち</b>（オレンジ枠）：過去に面談し、YES／NO または LINE締結が未確定の方です。確定した日の画面で入力してください。</span></li>
+        <li><span class="pin">6</span><span>最後に「まとめて保存」を押します（画面の上下どちらのボタンでも可）。</span></li>
+      </ol>
+      <div class="box warn"><b class="t">注意</b>
+        <ul>
+          <li>面談済みの方はキャンセルできません。キャンセル中の方は面談済み・YES・NOを選択できません。</li>
+          <li>未保存のまま別の日・別の月に移動しようとすると、確認メッセージが表示されます。</li>
+        </ul>
+      </div>
+      <div class="box tip"><b class="t">集計の補足</b>キャンセル後に日程変更で別の日に予約し直すと、アポ予定数（予約）が1件加算されます（予約のたびに集計する仕様）。同じ日付のまま戻した場合は、誤操作の取り消しとして加算されません。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="1ON1管理">
+      <div class="chap-head"><span class="chap-no">5</span><h2>1ON1管理</h2><span class="where">タブ：<b>1ON1管理</b></span></div>
+      <p>面談済みの方が、面談日（実際に面談した日）の新しい順に表示されます（NOの方は表示されません）。LINE締結した方の1ON1をここで管理します。</p>
+      <h3>今日の1ON1</h3>
+      <p>1ON1管理タブの最上部と、未対応リストの「今日の面談」の下に表示されます。1ON1日が当日の方のみが対象で、どちらで操作しても同じ内容が保存されます。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr" style="min-width:680px;">
+          <div class="scr-bar"><i></i><i></i><i></i><span>1ON1管理</span></div>
+          <div class="scr-in">
+            <div class="m-card" style="border-left:4px solid #7C3AED;padding:0;overflow:hidden;">
+              <div class="m-save" style="padding:10px 12px;border-bottom:1px solid #F0ECE5;"><span class="m-title" style="font-size:15px;">今日の1ON1 <span class="m-note">11/15</span></span><span class="m-badge" style="background:#F1F5F9;">全 2 件</span><span class="m-badge" style="background:#FFF7ED;color:#C2410C;">済み 1</span><span class="cnt y">未保存の変更 2件</span><span class="m-btn sm">変更を取り消す</span><span class="pin">3</span><span class="m-btn p hl">まとめて保存（2件）</span></div>
+              <table class="m-tbl">
+                <thead><tr><th>名前</th><th>運用者（担当者）</th><th>面談日</th><th>1ON1</th><th>1ON1日の変更</th></tr></thead>
+                <tbody>
+                  <tr class="dirty"><td><div class="nm">佐倉 花子</div><span class="line-tag">LINE：はな</span><div class="sub">アカウント：hana_s01</div></td><td>緑川</td><td>11/3</td><td><span class="pin">1</span> <span class="tb b-fin on hl">✓ 1ON1済み</span></td><td><span class="sub">（1ON1済みのときは変えられません）</span></td></tr>
+                  <tr class="dirty"><td><div class="nm">木村 玲</div><div class="sub">アカウント：rei_k</div></td><td>青木</td><td>11/5</td><td><span class="sub">（日程変更のときは選べません）</span></td><td><span class="pin">2</span> <span class="m-inp hl">11/20 📅</span> <span class="m-note">→ 11/20 に変更</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>1ON1を実施したら「1ON1済み」を押します。もう一度押すと解除されます。</span></li>
+          <li><span class="pin">2</span><span>日程が変わった方は、📅で新しい日付を選択します。「1ON1済み」と日程変更は同時に選べません。</span></li>
+          <li><span class="pin">3</span><span>最後に「まとめて保存」を押します。1ON1管理の一覧・面談カレンダー・数字管理に反映されます。</span></li>
+        </ol>
+      </div>
+      <h3>一覧（リスト／カレンダー）</h3>
+      <div class="shot"><div class="scr" style="min-width:800px;">
+        <div class="scr-bar"><i></i><i></i><i></i><span>1ON1管理</span></div>
+        <div class="scr-in">
+          <div class="m-card"><div class="m-row" style="align-items:center;"><span class="m-note">表示：</span><span class="pin">1</span><span class="vb on">📋 リスト</span><span class="vb">📅 カレンダー</span></div></div>
+          <div class="m-card"><div class="m-row" style="align-items:center;font-size:12px;">
+            <span class="pin">2</span><span class="m-note">しぼりこみ：</span><span>◉ すべて</span><span>○ 1ON1未予約（LINE締結済み）</span><span>○ 1ON1予約中</span><span>○ 1ON1済み</span><span>○ 辞退</span>
+            <span class="pin">3</span><span>月：</span><span class="m-sel hl">2026年11月</span><span class="m-sel">面談日で</span>
+            <span class="m-inp ph" style="width:150px;">名前・ID・運用者で検索</span>
+          </div></div>
+          <div class="m-card" style="padding:6px 12px;"><div class="m-save"><span class="m-note">1ON1日・1ON1済み・辞退は、変えたら最後に「まとめて保存」</span><span class="cnt y">2件 変更あり</span><span class="m-btn sm">変更を取り消す</span><span class="pin">7</span><span class="m-btn p sm hl">まとめて保存</span></div></div>
+          <div class="m-card" style="padding:0;overflow:hidden;">
+            <table class="m-tbl">
+              <thead><tr><th>名前</th><th>運用者</th><th>面談日</th><th class="c">YES／NO</th><th class="c">LINE締結</th><th>1ON1日</th><th class="c">1ON1済み</th><th class="c">辞退</th></tr></thead>
+              <tbody>
+                <tr class="dirty"><td><b>佐倉 花子</b><div><span class="line-tag">LINE：はな</span></div></td><td>緑川</td><td>11/12</td><td class="c"><span class="m-badge bd-ok">YES</span></td><td class="c"><span class="m-badge" style="background:#EDE9FE;color:#6D28D9;">LINE締結</span></td><td><span class="pin">4</span> <span class="m-inp hl">11/19 📅</span></td><td class="c"><span class="chk"></span></td><td class="c"><span class="tb b-cancel" style="min-width:0;">辞退にする</span></td></tr>
+                <tr class="one"><td><b>木村 玲</b></td><td>青木</td><td>11/05</td><td class="c"><span class="m-badge bd-ok">YES</span></td><td class="c"><span class="m-badge" style="background:#EDE9FE;color:#6D28D9;">LINE締結</span></td><td>11/12</td><td class="c"><span class="pin">5</span> <span class="chk on">✓</span></td><td class="c sub">―</td></tr>
+                <tr class="dirty"><td><b>森 彩香</b></td><td>緑川</td><td>11/10</td><td class="c"><span class="m-badge bd-ok">YES</span></td><td class="c sub">未</td><td class="sub">（LINE締結になると入れられます）</td><td class="c"><span class="chk dis"></span></td><td class="c"><span class="pin">6</span> <span class="tb b-cancel on" style="min-width:0;">辞退にする</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div></div>
+      <ol class="steps">
+        <li><span class="pin">1</span><span>リスト表示とカレンダー表示を切り替えられます。カレンダーでは、1ON1予約が紫、1ON1済みがオレンジで表示されます。</span></li>
+        <li><span class="pin">2</span><span><b>しぼりこみ</b>：「1ON1未予約」を選ぶと、1ON1日が未入力の方のみ表示されます。</span></li>
+        <li><span class="pin">3</span><span><b>月</b>で絞り込めます。右の選択欄で、基準を「面談日」か「1ON1日」かを切り替えます。</span></li>
+        <li><span class="pin">4</span><span>LINE締結した方に1ON1日を入力すると「1ON1予約」になり、面談カレンダーの該当日にも表示されます。</span></li>
+        <li><span class="pin">5</span><span>1ON1を実施したら「1ON1済み」にチェックします。行がオレンジ色になり、横に1ON1日が表示されます。</span></li>
+        <li><span class="pin">6</span><span>YESの後に辞退された方は「辞退にする」を押します。ステータスは面談済みのままで、実績の数値は減りません。1ON1日は削除されます。</span></li>
+        <li><span class="pin">7</span><span>最後に「まとめて保存」を押します。</span></li>
+      </ol>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="グループの実績と目標">
+      <div class="chap-head"><span class="chap-no">6</span><h2>グループの実績と目標</h2><span class="where">タブ：<b>数字管理</b></span></div>
+      <p>「見る単位」で「グループ」を選ぶと、自分と紐づいた運用者の<b>合計</b>が表示されます。「個別」では1名ずつの実績を確認できます。下部の「グループの内訳」で、メンバーごとの内訳も確認できます。</p>
+      <div class="tbl-wrap"><table class="doc">
+        <thead><tr><th>指標</th><th>集計の基準日</th></tr></thead>
+        <tbody>
+          <tr><td><b>応募数</b></td><td>応募日</td></tr>
+          <tr><td><b>LINE追加数</b></td><td>LINE追加日（スプレッドシートQ列）。空欄の場合はステータスから補完</td></tr>
+          <tr><td><b>アポ予定数（予約）</b></td><td>面談予約にした日・日程を変更した日（キャンセルしても減らない）</td></tr>
+          <tr><td><b>アポ済数</b></td><td>面談日（R列）。空欄の場合は面談済みにした日</td></tr>
+          <tr><td><b>YES数</b></td><td>YESにした日</td></tr>
+          <tr><td><b>採用数</b></td><td>LINE締結にした日</td></tr>
+          <tr><td><b>1ON1予約数</b></td><td>1ON1日</td></tr>
+          <tr><td><b>1ON1済み数</b></td><td>1ON1日（1ON1済みにした方）</td></tr>
+        </tbody>
+      </table></div>
+      <h3>目標の設定</h3>
+      <div class="duo">
+        <div class="shot"><div class="scr narrow" style="min-width:420px;">
+          <div class="scr-bar"><i></i><i></i><i></i><span>目標を設定</span></div>
+          <div class="scr-in"><div class="m-card">
+            <div class="m-row" style="align-items:center;"><span class="m-title" style="font-size:15px;">目標を設定</span><span class="pin">1</span><span class="m-lab">対象月<span class="m-sel">2026-12</span></span></div>
+            <div class="m-note" style="font-weight:700;">だれの目標？</div>
+            <div class="m-row"><span class="pin">2</span><span class="vb" style="background:#2563EB;border-color:#2563EB;color:#fff;">佐倉G</span><span class="vb" style="border-style:dashed;">緑川</span><span class="vb" style="border-style:dashed;">青木</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><span class="pin">3</span><span></span>
+              <span class="m-lab">応募数<span class="m-inp">60</span></span><span class="m-lab">LINE追加数<span class="m-inp">40</span></span>
+              <span class="m-lab">アポ予定数（予約）<span class="m-inp">20</span></span><span class="m-lab">採用数（LINE締結）<span class="m-inp">6</span></span>
+            </div>
+            <div class="m-row"><span class="pin">4</span><span class="m-btn p hl">目標を保存</span></div>
+          </div></div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>対象月を選択します。</span></li>
+          <li><span class="pin">2</span><span>目標を設定する対象を選択します。実線＝グループ（面談担当者）、点線＝運用者。</span></li>
+          <li><span class="pin">3</span><span>数値を入力します。空欄にすると「目標なし」になります。</span></li>
+          <li><span class="pin">4</span><span>「目標を保存」を押します。</span></li>
+        </ol>
+      </div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="他グループの顧客の引き取り">
+      <div class="chap-head"><span class="chap-no">7</span><h2>他グループの顧客の引き取り</h2><span class="where">タブ：<b>顧客一覧</b></span></div>
+      <p>運用者の顧客は、通常その運用者の固定の面談担当に自動で割り当てられます。他の面談者の顧客を代わりに担当する場合は、顧客一覧の該当行で「面談担当」（自分の担当顧客の場合は「編集」）を押し、面談担当を自分に変更します。変更後、自分の未対応リストと面談カレンダーに表示されます。</p>
+      <div class="box tip"><b class="t">補足</b>未対応リストで名前の横に「追加」と表示されている顧客は、この方法で自分が面談担当になった顧客です。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="よくある質問（面談者）">
+      <div class="chap-head"><span class="chap-no">8</span><h2>よくある質問</h2></div>
+      <details class="qa"><summary>「今日の面談」が表示されない</summary><div class="a"><p>当日が面談日の顧客がいない場合は表示されません。該当者がいるはずの場合は、顧客一覧でその方の面談予定日をご確認ください。</p></div></details>
+      <details class="qa"><summary>「今日の1ON1」が表示されない</summary><div class="a"><p>1ON1日が当日の方がいない場合は表示されません。1ON1管理の一覧で、その方の1ON1日が当日になっているかご確認ください。</p></div></details>
+      <details class="qa"><summary>YESにしたが、1ON1管理で1ON1日を入力できない</summary><div class="a"><p>1ON1日はLINE締結済みの方のみ入力できます。面談カレンダー（または今日の面談）でLINE締結にチェックして保存してください。</p></div></details>
+      <details class="qa"><summary>誤ってNOにしてしまった</summary><div class="a"><p>面談カレンダーで該当日を開き、NOのチェックを外してYESにチェックし、「まとめて保存」を押してください。直後であれば右上の「↩ 元に戻す」でも取り消せます。</p></div></details>
+      <details class="qa"><summary>キャンセルした方から再度面談の希望があった</summary><div class="a"><p>面談カレンダーで元の面談日を開き、その方の「📅 日程変更」で新しい日付を選んで「まとめて保存」を押します。その日付で面談予約に戻ります。</p></div></details>
+      <details class="qa"><summary>実績の数値が想定と合わない</summary><div class="a"><p>アポ済数は実際の面談日（R列）、1ON1済み数は1ON1日で集計されるため、翌日に済みにしても実施した日の月に計上されます。一方、YES数・採用数（LINE締結）は「操作した日」で集計されます。翌日にまとめて入力すると翌日の実績になります。</p></div></details>
+      <button class="got" type="button">確認した</button>
+    </article>
+    <div class="pager"><button type="button" data-go="operator">← 運用者向け</button><button type="button" data-go="admin">管理者・統括向けへ →</button></div>
+  </section>
+
+  <!-- =====================================================================
+       管理者・統括向け
+       ===================================================================== -->
+  <section class="page" data-page="admin" aria-label="管理者・統括向け">
+    <div class="hero">
+      <div class="kicker">管理者・統括向け</div>
+      <h1>管理者・統括の操作</h1>
+      <p class="lead">管理者と統括は、<b>全メンバーの顧客を閲覧・編集</b>できます。面談者向けの操作に加え、以下の機能を利用できます。</p>
+    </div>
+
+    <article class="chap" data-title="全体の実績">
+      <div class="chap-head"><span class="chap-no">1</span><h2>全体の実績</h2><span class="where">タブ：<b>数字管理</b> →「全体」</span></div>
+      <p>「見る単位」の「全体」を押すと、全グループの合計がカード形式で表示されます。統括はログイン直後にこの画面が表示されます。</p>
+      <div class="shot"><div class="scr">
+        <div class="scr-bar"><i></i><i></i><i></i><span>数字管理（全体）</span></div>
+        <div class="scr-in"><div class="m-card">
+          <div class="m-title" style="font-size:15px;">全体（全グループの合計） <span class="m-note">2026年11月</span></div>
+          <div class="tiles">
+            <div class="tile"><div class="tn" style="color:#4F46E5;">CW応募数</div><div class="tv">182</div><div class="tg">目標 300</div><div class="bar"><i style="width:61%;background:#6366F1;"></i></div></div>
+            <div class="tile"><div class="tn" style="color:#0891B2;">LINE追加数</div><div class="tv red">88</div><div class="tg">目標 200</div><div class="bar"><i style="width:44%;background:#22D3EE;"></i></div></div>
+            <div class="tile"><div class="tn" style="color:#EA580C;">面談予約数</div><div class="tv">51</div><div class="tg">目標 90</div><div class="bar"><i style="width:57%;background:#FB923C;"></i></div></div>
+            <div class="tile"><div class="tn" style="color:#2563EB;">面談実施数</div><div class="tv">37</div><div class="tg">目標 70</div><div class="bar"><i style="width:53%;background:#3B82F6;"></i></div></div>
+            <div class="tile"><div class="tn" style="color:#16A34A;">LINE締結数</div><div class="tv">12</div><div class="tg">目標 25</div><div class="bar"><i style="width:48%;background:#22C55E;"></i></div></div>
+            <div class="tile"><div class="tn" style="color:#7C3AED;">1ON1実施数</div><div class="tv">6</div><div class="tg">目標 20</div><div class="bar"><i style="width:30%;background:#8B5CF6;"></i></div></div>
+          </div>
+          <div class="m-note">数値はサンプルです</div>
+        </div></div>
+      </div></div>
+      <p>大きな数字が現状、その下が月の目標と進捗バーです。<b>今日までの目標に届いていない場合は数字が赤字</b>になります。下部の「グループごと」で「詳細 ▾」を押すと個人別の実績、「面談済の方 ▾」でその月に面談済みになった顧客名を確認できます。</p>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="他メンバーのカレンダー">
+      <div class="chap-head"><span class="chap-no">2</span><h2>他メンバーのカレンダー</h2><span class="where">数字管理 → 面談カレンダー</span></div>
+      <p>面談カレンダーの上部に「だれのカレンダー」が表示されます。「全員」または面談担当者の名前を選ぶと、そのグループの面談予定を確認できます。</p>
+      <div class="shot"><div class="scr narrow" style="min-width:420px;">
+        <div class="scr-bar"><i></i><i></i><i></i><span>面談カレンダー</span></div>
+        <div class="scr-in"><div class="m-row"><span class="m-title">面談カレンダー</span><span class="m-lab">年<span class="m-sel">2026</span></span><span class="m-lab">月<span class="m-sel">11月</span></span><span class="pin">1</span><span class="m-lab">だれのカレンダー<span class="m-sel hl">佐倉 のグループ</span></span></div></div>
+      </div></div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="メンバー登録">
+      <div class="chap-head"><span class="chap-no">3</span><h2>メンバー登録（管理者のみ）</h2><span class="where">タブ：<b>メンバー管理</b></span></div>
+      <p>新しいメンバーはここで登録します。<b>ログインIDとパスワードの両方</b>が設定されているメンバーのみログインできます。</p>
+      <div class="duo">
+        <div class="shot"><div class="scr">
+          <div class="scr-bar"><i></i><i></i><i></i><span>メンバー管理</span></div>
+          <div class="scr-in"><div class="m-card">
+            <div class="m-title">メンバーを追加</div>
+            <div class="m-row">
+              <span class="pin">1</span><span class="m-lab">名前（スプシの担当者名と同じ書き方）<span class="m-inp" style="width:120px;">青木</span></span>
+              <span class="pin">2</span><span class="m-lab">役割<span class="m-sel">運用者</span></span>
+              <span class="pin">3</span><span class="m-lab">固定の面談担当<span class="m-sel hl">佐倉</span></span>
+            </div>
+            <div class="m-row">
+              <span class="pin">4</span><span class="m-lab">ログインID<span class="m-inp" style="width:100px;">aoki01</span></span>
+              <span class="m-lab">初期パスワード<span class="m-inp" style="width:100px;">●●●●</span></span>
+              <span class="pin">5</span><span class="m-btn p">追加</span>
+            </div>
+          </div></div>
+        </div></div>
+        <ol class="steps">
+          <li><span class="pin">1</span><span>名前は、スプレッドシートの担当者名と<b>完全に同じ表記</b>にします。</span></li>
+          <li><span class="pin">2</span><span>役割を「面談担当／運用者／統括」から選択します。</span></li>
+          <li><span class="pin">3</span><span>運用者の場合は固定の面談担当を選択します。その運用者の顧客が、選択した面談担当の未対応リストと面談カレンダーに自動で表示されます。</span></li>
+          <li><span class="pin">4</span><span>ログインID（半角英数字）と初期パスワード（4文字以上）を入力します。後から設定することも可能です。</span></li>
+          <li><span class="pin">5</span><span>「追加」を押します。下の一覧で運用アカウント・チーム・有効／無効も変更できます。</span></li>
+        </ol>
+      </div>
+      <div class="box warn"><b class="t">注意</b>パスワードは入力した場合のみ変更されます。空欄のまま保存すると現在のパスワードが維持されます。退職者は「有効」を外すとログインできなくなります。</div>
+      <button class="got" type="button">確認した</button>
+    </article>
+
+    <article class="chap" data-title="全メンバーの目標設定">
+      <div class="chap-head"><span class="chap-no">4</span><h2>全メンバーの目標設定</h2><span class="where">数字管理 →「目標を設定」</span></div>
+      <p>管理者と統括は、<b>全グループ・全運用者</b>の目標を設定できます。操作方法は面談者向けの「グループの実績と目標」と同じです。保存した目標は、目標用スプレッドシート（「目標数字設定」の「KPI目標」タブ）に反映されます。</p>
+      <div class="tbl-wrap"><table class="doc">
+        <thead><tr><th>役割</th><th>できること</th></tr></thead>
+        <tbody>
+          <tr><td><b>管理者</b></td><td>すべての操作＋メンバー管理</td></tr>
+          <tr><td><b>統括</b></td><td>全顧客の閲覧・編集、全体の実績、全員分の目標設定（メンバー管理を除く）</td></tr>
+          <tr><td><b>面談担当</b></td><td>自分のグループの顧客・実績・目標</td></tr>
+          <tr><td><b>運用者</b></td><td>自分の担当顧客と実績</td></tr>
+        </tbody>
+      </table></div>
+      <button class="got" type="button">確認した</button>
+    </article>
+    <div class="pager"><button type="button" data-go="interviewer">← 面談者向け</button><button type="button" data-go="start">共通に戻る</button></div>
+  </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var PAGES = ['start', 'operator', 'interviewer', 'admin'];
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var read = store.get('cwm-read') || {};
+
+  // 章に番号つきのidをつける
+  document.querySelectorAll('.page').forEach(function (pg) {
+    var p = pg.getAttribute('data-page');
+    pg.querySelectorAll('.chap').forEach(function (c, i) { c.id = p + '-c' + (i + 1); });
+  });
+
+  function buildToc(p) {
+    var ol = document.getElementById('toc');
+    ol.innerHTML = '';
+    document.querySelectorAll('.page[data-page="' + p + '"] .chap').forEach(function (c, i) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = '#' + p;
+      a.innerHTML = '<span class="n">' + (i + 1) + '</span><span></span>';
+      a.lastChild.textContent = c.getAttribute('data-title');
+      if (read[c.id]) a.classList.add('read');
+      a.setAttribute('data-target', c.id);
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        document.getElementById(c.id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      });
+      li.appendChild(a);
+      ol.appendChild(li);
+    });
+  }
+
+  function show(p, scroll) {
+    if (PAGES.indexOf(p) < 0) p = 'start';
+    document.querySelectorAll('.page').forEach(function (pg) { pg.classList.toggle('on', pg.getAttribute('data-page') === p); });
+    document.querySelectorAll('.role-btn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === p); });
+    buildToc(p);
+    if (scroll) window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (go) {
+      var p = go.getAttribute('data-go');
+      if (location.hash !== '#' + p) location.hash = p; else show(p, true);
+      window.scrollTo(0, 0);
+      return;
+    }
+    var got = e.target.closest('.got');
+    if (got) {
+      var chap = got.closest('.chap');
+      read[chap.id] = !read[chap.id];
+      store.set('cwm-read', read);
+      paintGot();
+      var a = document.querySelector('#toc a[data-target="' + chap.id + '"]');
+      if (a) a.classList.toggle('read', !!read[chap.id]);
+    }
+  });
+
+  function paintGot() {
+    document.querySelectorAll('.chap').forEach(function (c) {
+      var b = c.querySelector('.got');
+      if (!b) return;
+      var on = !!read[c.id];
+      b.classList.toggle('on', on);
+      b.textContent = on ? '✓ 確認済み' : '確認した';
+    });
+  }
+
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
+  paintGot();
+  show(location.hash.slice(1), false);
+})();
+</script>
+
+</body>
+</html>
