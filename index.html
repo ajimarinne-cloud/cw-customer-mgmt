@@ -24,6 +24,39 @@
 <style>
   body { font-family: "Pretendard", -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; }
   .dup-row { background-color: #FBEAE8 !important; }
+  .one-done-row { background-color: #FFEDD5 !important; }   /* 面談済みで1ON1済みの方（オレンジ） */
+  /* 今日の面談のボタン：押していない＝色つきの枠、押した＝塗りつぶし＋✓ */
+  .tbtn { display:inline-flex; align-items:center; justify-content:center; gap:.3rem; min-width:5.2rem; padding:.4rem .7rem;
+          border-radius:.5rem; font-size:.8rem; font-weight:700; border:2px solid; background:#fff; cursor:pointer; }
+  .tbtn .mk { font-size:.8rem; width:.9rem; text-align:center; }
+  .b-done { border-color:#60A5FA; color:#1D4ED8; }  .b-done.on { background:#3B82F6; border-color:#3B82F6; color:#fff; }
+  .b-yes  { border-color:#34D399; color:#047857; }  .b-yes.on  { background:#10B981; border-color:#10B981; color:#fff; }
+  .b-no   { border-color:#FB7185; color:#BE123C; }  .b-no.on   { background:#F43F5E; border-color:#F43F5E; color:#fff; }
+  .b-line { border-color:#22C55E; color:#15803D; }  .b-line.on { background:#16A34A; border-color:#16A34A; color:#fff; }
+  .b-cancel { border-color:#94A3B8; color:#475569; } .b-cancel.on { background:#64748B; border-color:#64748B; color:#fff; }
+  .b-fin  { border-color:#FB923C; color:#C2410C; }  .b-fin.on  { background:#F97316; border-color:#F97316; color:#fff; }   /* 今日の1ON1の「1ON1済み」 */
+  .tgt-who { padding:.45rem .9rem; border-radius:.5rem; border:2px solid #CBD5E1; font-size:.85rem; font-weight:700; color:#475569; background:#fff; }
+  .tgt-who.op { border-style:dashed; }
+  .tgt-who.on { background:#2563EB; border-color:#2563EB; border-style:solid; color:#fff; }
+  tr.today-dirty td { background:#FEF9C3; }
+  /* 面談カレンダー（2026-11-10：大きめに・キャンセル） */
+  #calDayPanel table { font-size:15px; }
+  #calDayPanel input[type=checkbox] { width:1.15rem; height:1.15rem; cursor:pointer; }
+  #calDayPanel input[type=checkbox]:disabled { cursor:not-allowed; }
+  .cbtn { display:inline-flex; align-items:center; gap:.25rem; padding:.3rem .7rem; border-radius:.5rem; font-size:.8rem; font-weight:700;
+          border:2px solid; background:#fff; cursor:pointer; white-space:nowrap; }
+  .cbtn.c-cancel { border-color:#94A3B8; color:#475569; } .cbtn.c-cancel.on { background:#64748B; border-color:#64748B; color:#fff; }
+  .cbtn.c-back { border-color:#FDBA74; color:#C2410C; } .cbtn.c-back.on { background:#F97316; border-color:#F97316; color:#fff; }
+  .vbtn { padding:.4rem .9rem; border-radius:.5rem; border:2px solid #CBD5E1; font-size:.85rem; font-weight:700; color:#475569; background:#fff; }
+  .vbtn.on { background:#7C3AED; border-color:#7C3AED; color:#fff; }
+  .one-chip { display:block; font-size:.72rem; padding:.1rem .35rem; border-radius:.35rem; margin-top:.15rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .one-chip.bk { background:#EDE9FE; color:#6D28D9; }
+  .one-chip.fin { background:#FFEDD5; color:#C2410C; }
+  .one-declined-row td { background:#F1F5F9; color:#94A3B8; }
+  .line-tag { display:inline-flex; align-items:center; gap:.25rem; padding:.1rem .55rem; border-radius:9999px; font-size:.75rem; font-weight:700;
+              background:#DCFCE7; color:#15803D; border:1px solid #86EFAC; cursor:pointer; }
+  .line-add { font-size:.72rem; color:#16A34A; border:1px dashed #86EFAC; border-radius:9999px; padding:.05rem .55rem; background:#fff; cursor:pointer; }
+  tr.cal-gone td.cal-nm .cal-nmtx { color:#94A3B8; text-decoration:line-through; }
   .rounded, .rounded-md { border-radius: 10px !important; }
   .rounded-lg, .rounded-xl { border-radius: 16px !important; }
   /* 見出し専用の表（スクロールしない）とデータ専用の表（スクロールする）を分けて、
@@ -32,6 +65,8 @@
   .table-head-wrap { overflow: hidden; border-bottom: 1px solid #E6E1D8; }
   .table-head-wrap table { border-collapse: separate; border-spacing: 0; }
   .table-body-scroll { max-height: 65vh; overflow: auto; }
+  .wide-main { max-width: none !important; }   /* 顧客一覧のときだけ横幅いっぱい */
+  #listBody td, #listHead th { padding-left: .45rem; padding-right: .45rem; }   /* 顧客一覧は列が多いので少し詰める */
   .table-body-scroll table { border-collapse: separate; border-spacing: 0; }
   .row-dirty { background-color: #FBF6E8 !important; }
   .bulk-save-btn:disabled { opacity: .4; cursor: default; }
@@ -98,8 +133,10 @@
       <button data-tab="new"  class="tab-btn px-3 py-2 text-sm rounded">新規登録</button>
       <button data-tab="list" class="tab-btn px-3 py-2 text-sm rounded">顧客一覧</button>
       <button data-tab="mine" class="tab-btn px-3 py-2 text-sm rounded">未対応リスト</button>
+      <button data-tab="done" id="doneTabBtn" class="tab-btn hidden px-3 py-2 text-sm rounded">1ON1管理</button>
       <button data-tab="dup"  class="tab-btn px-3 py-2 text-sm rounded">重複リスト</button>
       <button data-tab="kpi"  class="tab-btn px-3 py-2 text-sm rounded">数字管理</button>
+      <button data-tab="members" id="membersTabBtn" class="tab-btn hidden px-3 py-2 text-sm rounded">メンバー管理</button>
       <div class="ml-auto flex items-center gap-3 text-sm">
         <button id="undoBtn" onclick="doUndo()" disabled class="text-xs border rounded px-2 py-1 hover:bg-slate-50 opacity-40" title="元に戻せる操作はありません">↩ 元に戻す</button>
         <span id="whoami" class="text-slate-600"></span>
@@ -184,6 +221,19 @@
 
     <!-- ---------- 顧客一覧 ---------- -->
     <section id="listView" class="tab-view hidden space-y-3">
+      <!-- まとめて検索（2026-11-13）：アカウント名を何人分か貼って一度に出す（全チームから） -->
+      <div class="bg-white rounded-lg p-4 shadow-sm">
+        <div class="flex flex-wrap items-baseline gap-2 mb-2">
+          <h3 class="font-bold text-sm">まとめて検索</h3>
+          <span class="text-xs text-slate-500">アカウント名（ID）を1行に1人ずつ貼り付けて「検索する」。名前でも探せます（全チームから探します。下のしぼりこみは使いません）。</span>
+        </div>
+        <textarea id="listMultiBox" rows="3" class="w-full border rounded p-2 text-sm font-mono" placeholder="hana_s01&#10;yu_k2&#10;ken_t"></textarea>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <button type="button" onclick="listMultiSearch()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5 text-sm">検索する</button>
+          <button type="button" onclick="listMultiClear()" class="border rounded px-3 py-1.5 text-sm hover:bg-slate-50">クリア（ふだんの表示にもどす）</button>
+          <span id="listMultiMsg" class="text-sm"></span>
+        </div>
+      </div>
       <div class="bg-white rounded-lg p-4 shadow-sm flex flex-wrap gap-2 items-end">
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">フリーワード（名前・ID・アカウント名）</label>
@@ -234,6 +284,7 @@
                 <th class="text-left px-3 py-2">担当者</th>
                 <th class="text-left px-3 py-2">アカウント</th>
                 <th class="text-left px-2 py-2">ステータス／面談予定日</th>
+                <th class="text-left px-3 py-2">備考</th>
                 <th class="text-left px-3 py-2">重複</th>
                 <th class="px-2 py-2">編集</th>
               </tr>
@@ -246,7 +297,7 @@
           </table>
         </div>
       </div>
-      <p class="text-[11px] text-slate-400">自分が担当した顧客の行は、ステータス・面談予定日を直接直せます（LINE追加はステータスの「公式ライン追加」で記録します）。複数行まとめて直してから「まとめて保存」を押してください。名前・ID・年代・地域・案件名・運用アカウントなど他の項目は、右端の「編集」から直せます。間違えたときは、右上の「元に戻す」で直前の操作を1件ずつ取り消せます。</p>
+      <p class="text-[11px] text-slate-400">自分が担当した顧客の行は、ステータス・面談予定日を直接直せます（LINE追加はステータスの「公式ライン追加」で記録します）。複数行まとめて直してから「まとめて保存」を押してください。名前・ID・年代・地域・案件名・運用アカウント・面談担当など他の項目は、右端の「編集」から直せます（面談担当は誰の顧客でも変えられます）。間違えたときは、右上の「元に戻す」で直前の操作を1件ずつ取り消せます。</p>
 
       <div id="listEditPanel" class="hidden bg-white rounded-lg shadow-sm p-4 border-2 border-blue-200">
         <div class="flex items-center justify-between mb-2">
@@ -263,8 +314,10 @@
           <label class="text-xs text-slate-500">応募金額<span class="block mt-1"><input data-ef="応募金額" type="number" inputmode="numeric" class="border rounded px-2 py-1.5 text-sm w-24"></span></label>
           <label class="text-xs text-slate-500">備考<span class="block mt-1"><input data-ef="備考" class="border rounded px-2 py-1.5 text-sm w-40"></span></label>
           <label class="text-xs text-slate-500">ステータス<span class="block mt-1"><select data-ef="ステータス" class="edit-status border rounded px-2 py-1.5 text-sm"><option value="">（未設定）</option></select></span></label>
+          <label class="text-xs text-slate-500">面談担当<span class="block mt-1"><select data-ef="面談担当" class="border rounded px-2 py-1.5 text-sm"></select></span></label>
           <label class="text-xs text-slate-500">面談予定日<span class="edit-md-wrap block mt-1 hidden"><span class="inline-flex items-center gap-1"><input data-ef="面談予定日" type="text" inputmode="numeric" placeholder="例 9/30" class="edit-md border rounded px-2 py-1.5 text-sm w-24"><button type="button" class="md-cal-btn border rounded px-1 py-1.5 text-xs" tabindex="-1">📅</button></span></span></label>
         </div>
+        <p id="editPanelIvNote" class="text-[11px] text-slate-400 mt-2"></p>
         <div id="editPanelErr" class="field-err"></div>
         <div class="flex items-center gap-3 mt-3">
           <button class="edit-save bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-1.5 text-sm">保存する</button>
@@ -276,6 +329,43 @@
 
     <!-- ---------- 未対応リスト（自分が担当した顧客のうち、対応待ちのみ） ---------- -->
     <section id="mineView" class="tab-view hidden space-y-3">
+      <!-- 今日の面談（2026-11-09 追加） -->
+      <div id="todayWrap" class="hidden bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+        <div class="px-4 py-3 border-b flex flex-wrap items-center gap-3">
+          <h3 class="font-bold">今日の面談 <span id="todayTitle" class="text-sm font-normal text-slate-500"></span></h3>
+          <span class="text-xs rounded bg-slate-100 px-2 py-0.5">全 <b id="todayTotal">0</b> 件</span>
+          <span class="text-xs rounded bg-blue-50 text-blue-700 px-2 py-0.5">済み <b id="todayDone">0</b></span>
+          <div class="ml-auto flex items-center gap-2">
+            <span id="todayCount" class="text-xs text-slate-400">変更なし</span>
+            <button id="todayResetBtn" type="button" onclick="todayReset()" class="text-xs border rounded px-3 py-1.5 hover:bg-slate-50 opacity-40" disabled>変更を取り消す</button>
+            <button id="todaySaveBtn" type="button" onclick="todaySaveAll()" class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5 opacity-40" disabled>まとめて保存</button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 px-4 pt-2">面談日が今日の方です。YES／NOを押すと「面談済み」にも✓が付き、YESなら「LINE締結」が出ます。面談日が変わった方は📅で新しい日を、来なくなった方は「キャンセル」を（ステータスが「辞退/ﾌﾞﾛｯｸ」になります）。押しただけでは保存されないので、最後に「まとめて保存」を押してください（面談カレンダー・数字管理・1ON1管理にも反映されます）。</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs">
+              <tr><th class="text-left px-4 py-2">名前</th><th class="text-left px-2 py-2">運用者（担当者）</th><th class="text-left px-2 py-2">ステータス</th><th class="text-left px-2 py-2">面談結果</th><th class="text-left px-2 py-2">日時変更・キャンセル</th></tr>
+            </thead>
+            <tbody id="todayBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <!-- 今日の1ON1（2026-11-13）：1ON1日が今日の方。中身は renderTodayOne_() が入れる -->
+      <div id="todayOneWrap" class="hidden bg-white rounded-lg shadow-sm border-l-4 border-purple-500"></div>
+      <!-- まとめて検索（2026-11-13）：アカウント名を何人分か貼って一度に出す -->
+      <div class="bg-white rounded-lg p-4 shadow-sm">
+        <div class="flex flex-wrap items-baseline gap-2 mb-2">
+          <h3 class="font-bold text-sm">まとめて検索</h3>
+          <span class="text-xs text-slate-500">アカウント名（ID）を1行に1人ずつ貼り付けて「検索する」。名前でも探せます。出てきた方のステータス・日付を入れて「まとめて保存」を1回押せば全員分が保存されます。</span>
+        </div>
+        <textarea id="mineMultiBox" rows="3" class="w-full border rounded p-2 text-sm font-mono" placeholder="hana_s01&#10;yu_k2&#10;ken_t"></textarea>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <button type="button" onclick="mineMultiSearch()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5 text-sm">検索する</button>
+          <button type="button" onclick="mineMultiClear()" class="border rounded px-3 py-1.5 text-sm hover:bg-slate-50">クリア（全員表示にもどす）</button>
+          <span id="mineMultiMsg" class="text-sm"></span>
+        </div>
+      </div>
       <div class="bg-white rounded-lg p-4 shadow-sm flex flex-wrap gap-2 items-end">
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">フリーワード（名前・ID）</label>
@@ -288,9 +378,10 @@
         </div>
       </div>
       <p class="text-xs text-slate-500">
-        自分が担当した顧客のうち、まだ対応が終わっていない方だけを表示します（重複あり／ステータスが「面談済み」「辞退/ﾌﾞﾛｯｸ」の方は表示されません）。
-        LINE追加・ステータス・面談予定日を直してから「まとめて保存」を押すと、変更した行だけまとめて反映されます。「面談予約」にするときは面談予定日の入力が必須です。
-        LINE追加・ステータスを変えた日は、数字管理（LINE追加数・アポ日程切数）に自動記録されます。面談したあとのアポ済み・YES・採用は、数字管理タブの「面談カレンダー」で入力します。
+        担当者か面談担当が自分の顧客のうち、まだ対応が終わっていない方だけを表示します（重複あり／ステータスが「面談済み」「辞退/ﾌﾞﾛｯｸ」などの方は表示されません）。
+        名前の横の印は出ている理由です（担当者＝スプシの担当者が自分／運用者：○○＝自分に紐づいた運用者の顧客／追加＝顧客一覧で面談担当に自分が選ばれた顧客）。
+        ステータス・日付を直してから「まとめて保存」を押すと、変更した行だけまとめて反映されます。「面談予約」にするときは面談予定日の入力が必須です。「公式ライン追加」にするとLINE追加日（📅で選べます・空なら今日）を入れられ、スプシのQ列に入ります。
+        LINE追加・ステータスを変えた日は、数字管理（LINE追加数）に自動記録されます。「面談済み」にすると、面談カレンダーの「面談済み」にも自動でチェックが入り（アポ済数は面談日の月に1件）、「1ON1管理」タブに移ります。YES・採用は数字管理タブの「面談カレンダー」で入力します。
       </p>
       <p id="mineBulkMsg" class="text-xs"></p>
       <div class="bg-white rounded-lg shadow-sm">
@@ -305,7 +396,6 @@
                 <th class="text-left px-3 py-2">媒体</th>
                 <th class="text-left px-3 py-2">案件名</th>
                 <th class="text-left px-3 py-2">アカウント</th>
-                <th class="text-left px-2 py-2">LINE追加</th>
                 <th class="text-left px-2 py-2">ステータス／面談予定日</th>
               </tr>
             </thead>
@@ -316,6 +406,84 @@
             <tbody id="mineBody"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- ---------- 面談済み（1ON1管理）（面談者・管理者のみ） ---------- -->
+    <section id="doneView" class="tab-view hidden space-y-3">
+      <!-- 今日の1ON1（2026-11-13）：中身は renderTodayOne_() が入れる（未対応リストの枠と同じ中身） -->
+      <div id="doneTodayWrap" class="hidden bg-white rounded-lg shadow-sm border-l-4 border-purple-500"></div>
+      <div class="bg-white rounded-lg p-4 shadow-sm flex flex-wrap gap-3 items-center">
+        <span class="text-xs font-medium text-slate-500">表示：</span>
+        <button type="button" id="doneViewList" onclick="setDoneView('list')" class="vbtn on">📋 リスト</button>
+        <button type="button" id="doneViewCal" onclick="setDoneView('cal')" class="vbtn">📅 カレンダー</button>
+        <span id="doneMonthNav" class="hidden items-center gap-2 text-sm">
+          <button type="button" onclick="doneMonthMove(-1)" class="border rounded px-2 py-1 hover:bg-slate-50">‹</button>
+          <b id="doneMonthLabel"></b>
+          <button type="button" onclick="doneMonthMove(1)" class="border rounded px-2 py-1 hover:bg-slate-50">›</button>
+        </span>
+      </div>
+      <div class="bg-white rounded-lg p-4 shadow-sm flex flex-wrap gap-3 items-center">
+        <span id="doneFilterBox" class="flex flex-wrap gap-3 items-center">
+        <span class="text-xs font-medium text-slate-500">しぼりこみ：</span>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="all" checked onchange="renderDone()"> すべて</label>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="wait" onchange="renderDone()"> 1ON1未予約（LINE締結済み）</label>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="booked" onchange="renderDone()"> 1ON1予約中</label>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="fin" onchange="renderDone()"> 1ON1済み</label>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="declined" onchange="renderDone()"> 辞退</label>
+        <span class="inline-flex items-center gap-1 text-sm ml-2">月：
+          <select id="doneMonth" class="border rounded px-2 py-1 text-sm" onchange="renderDone()"><option value="">すべて</option></select>
+          <select id="doneMonthBasis" class="border rounded px-2 py-1 text-sm" onchange="renderDone()" title="どの日付で月を分けるか">
+            <option value="done">面談日で</option>
+            <option value="one">1ON1日で</option>
+          </select>
+        </span>
+        </span>
+        <input id="doneWord" class="border rounded px-2 py-1.5 text-sm w-48" oninput="renderDone()" placeholder="名前・ID・運用者で検索">
+        <div class="ml-auto flex items-center gap-2">
+          <span id="doneCount" class="text-xs text-slate-500"></span>
+          <button onclick="loadDone(true)" class="text-xs border rounded px-2 py-1 hover:bg-slate-50">再読込</button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500">
+        未対応リスト（または面談カレンダー）で「面談済み」にした方が出ます。面談カレンダーで「NO」にした方は出ません（担当者か面談担当が自分の方、面談日が新しい順）。YES／NO・LINE締結は面談カレンダーで入れた結果です。
+        「LINE締結」の方は1ON1日（📅で選べます）を入れると「1ON1予約」になり、面談カレンダーのその日に出ます。1ON1をしたら「1ON1済み」にチェックしてください（チェックした日に1ON1済み数が1件増えます）。
+        記録はスプシの「1ON1管理」シートに入ります。
+        YESのあとで辞退された方は「辞退にする」を押してください（ステータスは面談済みのまま・アポ済数などの数字は変わりません。1ON1日は消えます）。
+      </p>
+      <div class="bg-white rounded-lg shadow-sm px-4 py-2 flex flex-wrap items-center gap-2 sticky top-0 z-10">
+        <span class="text-xs text-slate-500">1ON1日・1ON1済み・辞退は、変えたら最後に「まとめて保存」を押してください（変えた行は黄色）。</span>
+        <span id="doneSaveCount" class="text-xs text-slate-500 ml-auto">変更なし</span>
+        <button type="button" id="doneResetBtn" onclick="doneResetEdits()" class="text-xs border rounded px-3 py-1.5 hover:bg-slate-50 opacity-40" disabled>変更を取り消す</button>
+        <button type="button" id="doneSaveBtn" onclick="doneSaveAll()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 opacity-40" disabled>まとめて保存</button>
+      </div>
+      <div id="doneCalWrap" class="hidden bg-white rounded-lg shadow-sm p-4">
+        <div class="flex flex-wrap items-center gap-4 text-xs mb-2">
+          <span><span class="one-chip bk inline-block">名前</span> 1ON1予約</span>
+          <span><span class="one-chip fin inline-block">✓ 名前</span> 1ON1済み</span>
+          <span id="doneWaitNote" class="ml-auto"></span>
+        </div>
+        <div id="doneCalGrid" class="grid grid-cols-7 gap-1.5 text-sm"></div>
+        <div id="doneCalDay" class="hidden mt-4 border-t pt-3"></div>
+      </div>
+      <div id="doneListWrap" class="bg-white rounded-lg shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-xs">
+            <tr>
+              <th class="text-left px-3 py-2">NO</th>
+              <th class="text-left px-3 py-2">名前</th>
+              <th class="text-left px-3 py-2">ID</th>
+              <th class="text-left px-3 py-2">運用者（担当者）</th>
+              <th class="text-left px-3 py-2">面談日</th>
+              <th class="text-center px-3 py-2">YES／NO</th>
+              <th class="text-center px-3 py-2">LINE締結</th>
+              <th class="text-left px-3 py-2">1ON1日</th>
+              <th class="text-center px-3 py-2">1ON1済み</th>
+              <th class="text-center px-3 py-2">辞退</th>
+            </tr>
+          </thead>
+          <tbody id="doneBody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -384,11 +552,40 @@
             <option value="4">10-12月</option>
           </select>
         </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">見る単位</label>
+          <div class="flex gap-1">
+            <button type="button" data-kpiview="group" class="kpi-view-btn border rounded px-3 py-1.5 text-sm">グループ</button>
+            <button type="button" data-kpiview="person" class="kpi-view-btn border rounded px-3 py-1.5 text-sm">個別</button>
+            <button type="button" data-kpiview="overall" id="kpiOverallBtn" class="kpi-view-btn hidden border rounded px-3 py-1.5 text-sm">全体</button>
+          </div>
+        </div>
+        <div id="kpiKeyWrap">
+          <label class="block text-xs font-medium text-slate-500 mb-1" id="kpiKeyLabel">グループ</label>
+          <select id="kpiKey" class="border rounded px-2 py-1.5 text-sm" onchange="onKpiKeyChange()"></select>
+        </div>
         <button onclick="loadKpi()" class="text-xs border rounded px-3 py-1.5 hover:bg-slate-50">再読込</button>
       </div>
 
-      <div class="bg-white rounded-lg shadow-sm overflow-x-auto">
-        <div class="p-3 border-b"><h3 class="font-bold text-sm">自分の実績<span id="kpiOwnLabel" class="text-slate-400 font-normal"></span></h3></div>
+      <!-- 全体の数字（管理者・統括だけ） -->
+      <div id="kpiOverallWrap" class="hidden space-y-4">
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <div class="flex flex-wrap items-baseline gap-2 mb-4"><h3 class="font-bold text-lg">全体（全グループの合計）</h3><span id="ovPeriod" class="text-sm text-slate-500"></span></div>
+          <div id="ovTiles" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+          <p class="text-sm text-slate-500 mt-3">大きい数字＝現状、その下＝月の目標（各グループの面談担当者の目標スプシの合計）とバー。今日までの目標に届いていないときは数字が赤くなります。</p>
+        </div>
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="font-bold text-lg mb-4">グループごと</h3>
+          <div id="ovGroups" class="space-y-3"></div>
+          <p class="text-sm text-slate-500 mt-3">「詳細 ▾」で人ごとの数字（運用者の面談実施数＝面談済数も）、「面談済の方 ▾」でその期間に面談済みになったクライアント名が出ます。面談予約数＝予約を入れた日（面談日が先でもその月に入れた予約）、面談実施数＝面談日（R列。空なら面談済みにした日）、LINE締結数＝LINE締結にした日、1ON1実施数＝1ON1日（1ON1済みの方。面談担当者の数字）。</p>
+        </div>
+      </div>
+
+      <div id="kpiMainWrap" class="bg-white rounded-lg shadow-sm overflow-x-auto">
+        <div class="p-3 border-b">
+          <h3 class="font-bold text-sm">実績<span id="kpiOwnLabel" class="text-slate-400 font-normal"></span></h3>
+          <p id="kpiHead" class="text-xs text-slate-600 mt-1"></p>
+        </div>
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-slate-500 text-xs">
             <tr>
@@ -404,75 +601,73 @@
         </table>
         <p class="text-[11px] text-slate-400 px-3 py-2 leading-relaxed">
           達成率（転換率）＝現状÷ひとつ前の段階の現状×100。
-          LINE追加数÷応募数／アポ日程切数÷LINE追加数／アポ予定数÷アポ日程切数／アポ済数÷アポ予定数／YES数÷アポ済数／採用数÷YES数。
+          LINE追加数÷応募数／アポ予定数÷LINE追加数／アポ済数÷アポ予定数／YES数÷アポ済数／採用数÷YES数／1ON1予約数÷採用数／1ON1済み数÷1ON1予約数。
           応募数は前の段階が無いので「―」です。<br>
+          グループ＝面談者と、その面談者に紐づいた運用者の合計（目標は面談者の目標スプシ）。個別＝その人が担当者の顧客の数字（目標なし）。
+          LINE追加数はLINE登録日（空ならステータスが公式ライン追加・面談予約・面談済みの方を応募日で）、アポ予定数は予約を入れた日（面談予約にした日・日時変更した日。入れるたびに＋1でキャンセルしても減りません）、アポ済数は面談日（R列。空なら面談済みにした日）、1ON1予約数は1ON1日、1ON1済み数は1ON1日（1ON1済みにした方）で数えます。<br>
           ギャップ＝現状−今日までの目標（マイナスは目標ペースより遅れ）。今日までの目標＝月の目標×（今日までの日数÷その月の日数）を整数に丸めた数で、現状がそれに届いていないときはギャップを赤字で表示します。
           過ぎた月は月全体の目標、四半期表示は3か月ぶんの合計で計算します。
         </p>
         <p id="kpiSyncMsg" class="text-[11px] px-3 pb-2"></p>
       </div>
 
-      <div id="kpiTargetSetup" class="bg-white rounded-lg p-4 shadow-sm hidden">
-        <h3 class="font-bold text-sm mb-2">目標スプシの設定</h3>
-        <p class="text-xs text-slate-500 mb-2">
-          目標値を管理している自分専用のスプレッドシートのURL（またはID）を登録すると、上の表に「目標」「ギャップ」「達成率」が表示されます。
-          そのスプシに「KPI目標」という名前のタブを作り、列を「対象月（例：2026-10）／指標（応募数など）／月次目標」の3列にしてください。
-        </p>
-        <div class="flex items-center gap-2">
-          <input id="kpiTargetSheetId" class="border rounded px-2 py-1.5 text-sm flex-1" placeholder="スプレッドシートID">
-          <button onclick="saveTargetSheetId()" class="bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 text-sm">保存</button>
+      <div id="kpiTargetSetup" class="bg-white rounded-lg p-5 shadow-sm hidden">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <h3 class="font-bold text-lg">目標を設定</h3>
+          <label class="text-sm text-slate-500">対象月
+            <select id="tgtMonth" class="border rounded px-2 py-1.5 text-sm ml-1" onchange="loadTargetEdit()"></select>
+          </label>
+          <span class="text-xs text-slate-400">保存すると「目標数字設定」スプシの「KPI目標」タブに入ります（スプシで直した分もここに出ます）</span>
         </div>
-        <p id="kpiTargetMsg" class="text-xs mt-2"></p>
-
-        <div id="kpiTargetEdit" class="mt-4 border-t pt-3 hidden">
-          <h4 class="font-bold text-sm mb-2">目標を編集（保存すると目標スプシの「KPI目標」タブに反映されます）</h4>
-          <div class="mb-2">
-            <label class="block text-xs font-medium text-slate-500 mb-1">対象月</label>
-            <select id="tgtMonth" class="border rounded px-2 py-1.5 text-sm" onchange="loadTargetEdit()"></select>
-          </div>
-          <div id="tgtFields" class="grid grid-cols-2 md:grid-cols-3 gap-2"></div>
-          <div class="mt-3 flex items-center gap-3">
-            <button onclick="saveTargetEdit()" class="bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 text-sm">目標を保存</button>
-            <span id="tgtMsg" class="text-xs"></span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-2">空欄にして保存すると、その月のその指標は「目標なし」になります。</p>
+        <div class="text-xs font-bold text-slate-500 mb-1">だれの目標？</div>
+        <div id="tgtWho" class="flex flex-wrap gap-2 mb-1"></div>
+        <div class="text-[11px] text-slate-400 mb-3">実線＝グループ（面談担当者）の目標、点線＝運用者の目標（運用者は1ON1以外の7項目）</div>
+        <div id="tgtFields" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+        <div class="mt-4 flex items-center gap-3">
+          <button onclick="saveTargetEdit()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-5 py-2 text-sm">目標を保存</button>
+          <span id="tgtMsg" class="text-sm"></span>
         </div>
+        <p class="text-[11px] text-slate-400 mt-2">空欄にして保存すると、その月のその指標は「目標なし」になります。採用数＝LINE締結数です。</p>
       </div>
 
       <div id="kpiTeamWrap" class="bg-white rounded-lg shadow-sm overflow-x-auto hidden">
-        <div class="p-3 border-b"><h3 class="font-bold text-sm">チームの運用者</h3></div>
+        <div class="p-3 border-b"><h3 class="font-bold text-sm">グループの内訳（だれの分がいくつか）</h3></div>
         <table class="w-full text-sm">
-          <thead class="bg-slate-50 text-slate-500 text-xs">
-            <tr>
-              <th class="text-left px-3 py-2">氏名</th>
-              <th class="text-left px-3 py-2">応募数</th>
-              <th class="text-left px-3 py-2">LINE追加数</th>
-              <th class="text-left px-3 py-2">アポ日程切数</th>
-            </tr>
-          </thead>
+          <thead class="bg-slate-50 text-slate-500 text-xs" id="kpiTeamHead"></thead>
           <tbody id="kpiTeamBody"></tbody>
         </table>
+        <p class="text-[11px] text-slate-400 px-3 py-2">その顧客の担当者（スプシのM列）ごとの数です。YES・採用も、その顧客の担当者の列に入ります。アポ済数（面談済み）は、運用者の列＝自分の顧客が面談済みになった数、面談担当者の列＝グループで面談済みになった数（全部）です。1ON1は面談担当者の列だけです。「（他グループ）」は、ほかのグループの運用者の顧客を面談担当として引き取った分です。<br>このグループの運用者の列は、ほかのグループの面談担当が引き取った顧客も含めた<b>全部の数</b>です（「個別」・スプシの担当者で数えた数と同じ。「うち他G」がほかのグループで面談した分）。そのため、運用者の列を足しても右端の合計（このグループで面談した数）と合わないことがあります。</p>
       </div>
 
+      <!-- 面談済みの方の一覧（2026-11-18）：グループの内訳のボタン／個別の表の下。中身は renderKpiDone_() -->
+      <div id="kpiDoneWrap" class="bg-white rounded-lg shadow-sm p-4 hidden"></div>
       <div id="kpiCalendarWrap" class="bg-white rounded-lg shadow-sm p-4 hidden">
         <div class="flex flex-wrap items-end gap-3 mb-3">
           <h3 class="font-bold text-sm mr-2">面談カレンダー</h3>
           <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">年</label>
-            <select id="calYear" class="border rounded px-2 py-1.5 text-sm" onchange="loadCalendar()"></select>
+            <select id="calYear" class="border rounded px-2 py-1.5 text-sm" onchange="onCalMonthChange()"></select>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">月</label>
-            <select id="calMonth" class="border rounded px-2 py-1.5 text-sm" onchange="loadCalendar()"></select>
+            <select id="calMonth" class="border rounded px-2 py-1.5 text-sm" onchange="onCalMonthChange()"></select>
+          </div>
+          <div id="calWhoBox" class="hidden">
+            <label class="block text-xs font-medium text-slate-500 mb-1">だれのカレンダー</label>
+            <select id="calWho" class="border rounded px-2 py-1.5 text-sm" onchange="onCalMonthChange()"></select>
           </div>
         </div>
-        <p class="text-[11px] text-slate-400 mb-2">日付をクリックすると、その日の面談の方が出ます。人ごとに「面談済み」→「YES／NO」→（YESなら）「採用／不採用」を選ぶと、その場で数字管理に記録されます。結果がまだの方は、決まるまで次の日以降の「結果待ち」に出続けます。</p>
-        <div id="calGrid" class="grid grid-cols-7 gap-1 text-xs"></div>
+        <p class="text-[11px] text-slate-400 mb-2">日付をクリックすると、その日の面談の方が出ます。人ごとに「面談済み」→「YES／NO」→（YESなら）「LINE締結」をチェックして、最後に「まとめて保存」を押すと数字管理に記録されます（LINE締結は採用数に数えます）。結果がまだの方は、決まるまで次の日以降の「結果待ち」に出続けます。「面談済み」のチェックは未対応リストのステータスと連動します（アポ済数は面談日で数えます）。1ON1日が入っている日は「1ON1」が出て、そこで「1ON1済み」にできます。来なくなった方は「✕ キャンセル」でステータスを「辞退/ﾌﾞﾛｯｸ」にできます（そのあと新しい日が決まったら「📅 日程変更」で日付を選ぶと面談予約に戻ります）。LINEの名前と違って分かりにくい方は、名前の下の「＋ LINE名を入れる」でLINEの名前を入れておけます（顧客リストの名前はそのまま）。</p>
+        <div id="calGrid" class="grid grid-cols-7 gap-1.5 text-sm"></div>
 
         <div id="calDayPanel" class="mt-4 border-t pt-3 hidden">
-          <h4 class="font-bold text-sm mb-2"><span id="calDayTitle"></span></h4>
+          <div class="flex flex-wrap items-center gap-3 mb-2">
+            <h4 class="font-bold text-lg"><span id="calDayTitle"></span></h4>
+            <div class="flex-1"><div class="cal-savebar flex flex-wrap items-center gap-2 "><span class="cal-save-count text-xs text-slate-500">変更なし</span><button type="button" onclick="calResetEdits()" class="cal-reset-btn ml-auto text-xs border rounded px-3 py-1.5 hover:bg-slate-50 opacity-40" disabled>変更を取り消す</button><button type="button" onclick="calSaveAll()" class="cal-save-btn text-xs bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 opacity-40" disabled>まとめて保存</button></div></div>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-2">チェックしてもすぐには保存されません。変えた行は黄色になります。最後に「まとめて保存」を押してください。</p>
 
-          <h5 class="text-xs font-bold text-slate-600 mb-1">この日の面談</h5>
+          <h5 class="text-sm font-bold text-slate-600 mb-1">この日の面談</h5>
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead class="bg-slate-50 text-slate-500 text-xs">
@@ -481,11 +676,28 @@
                   <th class="text-center px-2 py-1.5">面談済み</th>
                   <th class="text-center px-2 py-1.5">YES</th>
                   <th class="text-center px-2 py-1.5">NO</th>
-                  <th class="text-left px-2 py-1.5">採用</th>
+                  <th class="text-left px-2 py-1.5">LINE締結</th>
+                  <th class="text-center px-2 py-1.5">キャンセル</th>
                 </tr>
               </thead>
               <tbody id="calDayList"></tbody>
             </table>
+          </div>
+
+          <div id="calOneWrap" class="hidden">
+            <h5 class="text-xs font-bold text-purple-700 mt-4 mb-1">この日の1ON1</h5>
+            <div class="overflow-x-auto border border-purple-200 bg-purple-50 rounded">
+              <table class="w-full text-sm">
+                <thead class="text-slate-500 text-xs">
+                  <tr>
+                    <th class="text-left px-2 py-1.5">名前</th>
+                    <th class="text-center px-2 py-1.5">1ON1済み</th>
+                    <th class="text-left px-2 py-1.5">1ON1日（変更）</th>
+                  </tr>
+                </thead>
+                <tbody id="calOneList"></tbody>
+              </table>
+            </div>
           </div>
 
           <div id="calCarryWrap" class="hidden">
@@ -497,7 +709,7 @@
                     <th class="text-left px-2 py-1.5">名前</th>
                     <th class="text-center px-2 py-1.5">YES</th>
                     <th class="text-center px-2 py-1.5">NO</th>
-                    <th class="text-left px-2 py-1.5">採用</th>
+                    <th class="text-left px-2 py-1.5">LINE締結</th>
                   </tr>
                 </thead>
                 <tbody id="calCarryList"></tbody>
@@ -514,15 +726,60 @@
                     <th class="text-left px-2 py-1.5">名前</th>
                     <th class="text-center px-2 py-1.5">YES</th>
                     <th class="text-center px-2 py-1.5">NO</th>
-                    <th class="text-left px-2 py-1.5">採用</th>
+                    <th class="text-left px-2 py-1.5">LINE締結</th>
                   </tr>
                 </thead>
                 <tbody id="calDecidedList"></tbody>
               </table>
             </div>
           </div>
+          <div class="cal-savebar flex flex-wrap items-center gap-2 mt-4 border-t pt-3"><span class="cal-save-count text-xs text-slate-500">変更なし</span><button type="button" onclick="calResetEdits()" class="cal-reset-btn ml-auto text-xs border rounded px-3 py-1.5 hover:bg-slate-50 opacity-40" disabled>変更を取り消す</button><button type="button" onclick="calSaveAll()" class="cal-save-btn text-xs bg-blue-600 hover:bg-blue-700 text-white rounded px-3 py-1.5 opacity-40" disabled>まとめて保存</button></div>
         </div>
       </div>
+    </section>
+
+    <!-- ---------- メンバー管理（管理者だけ） ---------- -->
+    <section id="membersView" class="tab-view hidden space-y-3">
+      <div class="bg-white rounded-lg p-4 shadow-sm">
+        <h3 class="font-bold text-sm mb-2">メンバーを追加</h3>
+        <div class="flex flex-wrap gap-3 items-end">
+          <label class="text-xs text-slate-500">名前（スプシの担当者名と同じ書き方）<span class="block mt-1"><input id="mbName" class="border rounded px-2 py-1.5 text-sm w-40"></span></label>
+          <label class="text-xs text-slate-500">役割<span class="block mt-1"><select id="mbRole" class="border rounded px-2 py-1.5 text-sm" onchange="onMbRoleChange()"><option value="採用者">面談担当</option><option value="運用者">運用者</option><option value="統括">統括（全員分を見て直せる）</option></select></span></label>
+          <label id="mbFixedWrap" class="text-xs text-slate-500 hidden">固定の面談担当<span class="block mt-1"><select id="mbFixed" class="border rounded px-2 py-1.5 text-sm"></select></span></label>
+          <label class="text-xs text-slate-500">ログインID（半角英数字・あとでも可）<span class="block mt-1"><input id="mbUid" class="border rounded px-2 py-1.5 text-sm w-28" autocomplete="off"></span></label>
+          <label class="text-xs text-slate-500">初期パスワード（4文字以上・あとでも可）<span class="block mt-1"><input id="mbPw" type="password" class="border rounded px-2 py-1.5 text-sm w-32" autocomplete="new-password"></span></label>
+          <button onclick="memberAdd()" class="bg-blue-600 hover:bg-blue-700 text-white rounded px-4 py-1.5 text-sm">追加</button>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3">候補（押すと名前に入ります）：</p>
+        <div id="mbCands" class="flex flex-wrap gap-1 mt-1"></div>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button onclick="memberAddMissing()" class="text-xs border rounded px-2 py-1 hover:bg-slate-50">担当者列の名前をまとめて「面談担当」として追加（ログインID・パスワードはあとで設定）</button>
+          <span id="mbMsg" class="text-xs"></span>
+        </div>
+      </div>
+      <div class="bg-white rounded-lg shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-xs">
+            <tr>
+              <th class="text-left px-2 py-2">名前</th>
+              <th class="text-left px-2 py-2">役割</th>
+              <th class="text-left px-2 py-2">ログインID</th>
+              <th class="text-left px-2 py-2">パスワード</th>
+              <th class="text-left px-2 py-2">固定の面談担当（運用者）</th>
+              <th class="text-left px-2 py-2">運用アカウント（運用者・カンマ区切り）</th>
+              <th class="text-left px-2 py-2">チーム</th>
+              <th class="text-left px-2 py-2">有効</th>
+              <th class="px-2 py-2"></th>
+            </tr>
+          </thead>
+          <tbody id="mbBody"></tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        ・運用者に「固定の面談担当」を決めると、その運用者が登録した顧客（スプシの担当者列がその運用者の名前の顧客）と、その運用者のアカウントの顧客が、その面談担当の未対応リストと面談カレンダーに自動で出ます。スプシの担当者列は書き換えません。<br>
+        ・決まっていない運用者の顧客は、顧客一覧の「編集」→「面談担当」で1人ずつ決めます（イレギュラーのときもここで変えられます）。<br>
+        ・パスワードは入れたときだけ変わります（空欄のまま保存すると今のパスワードのまま）。ログインIDとパスワードが両方ある人だけログインできます。
+      </p>
     </section>
   </main>
 </div>
@@ -564,6 +821,9 @@ var state = {
   batchDirty: {},      // 解析結果：登録済みの行のうち、まだ保存していない変更がある顧客NO
   targetSheetId: '',
   kpi: {},
+  kpiView: 'group',    // 数字管理：'group'（グループ）／'person'（個別）
+  kpiKey: '',          // 数字管理：選んでいるグループ（面談者名）または人
+  done: [],            // 面談済みタブ
   cal: {},
   calDay: '',
   undo: { count: 0, label: '' }
@@ -679,24 +939,35 @@ function afterBootstrap(b) {
   state.options = b.options;
   state.myAccounts = b.myAccounts;
   state.owners = b.owners;
+  state.ownerNames = b.ownerNames || b.owners || [];
   state.targetSheetId = b.targetSheetId || '';
   document.getElementById('loginView').classList.add('hidden');
   document.getElementById('appView').classList.remove('hidden');
   document.getElementById('whoami').textContent =
     state.user.氏名 + '（' + state.user.チーム + ' / ' + state.user.役割 + ' / ' + state.user.権限 + '）';
   document.getElementById('batchOwner').textContent = state.user.表示担当者名;
+  document.getElementById('membersTabBtn').classList.toggle('hidden', String(state.user.権限 || '') !== 'admin');
+  // 1ON1管理タブは面談担当者（役割＝採用者）だけ（2026-11-09：管理者でも運用者には出さない）
+  document.getElementById('doneTabBtn').classList.toggle('hidden', !(state.user.役割 === '採用者' || state.user.役割 === '統括'));
+  // 全体の数字は管理者と統括だけ（2026-11-10）
+  document.getElementById('kpiOverallBtn').classList.toggle('hidden', !canSeeOverall_());
+  // 統括は全部のタブを見られて、全員分を直せる（2026-11-11〜）。最初は数字管理の「全体」を開く
+  var isBoss = state.user.役割 === '統括';
+  if (isBoss) state.kpiView = 'overall';
   initProjectSelect();
   initAccountSelect();
   if (!document.getElementById('pasteBox').value.trim()) {
     document.getElementById('pasteBox').value = PASTE_TEMPLATE;
   }
   initFilterSelects();
-  switchTab('new');
+  switchTab(state.user.役割 === '統括' ? 'kpi' : 'new');
   call('getMonthOptions', state.token).then(function (months) {
     state.monthOptions = months || [];
     fillMonthSelect();
   }).catch(function () {}).then(function () {
-    loadCustomers(false);
+    // 顧客一覧はとても大きいので、最初の画面では読まず、顧客一覧を開いたときに読む（速さ対策）
+    state.listStale = true;
+    if (state.tab === 'list') loadCustomers(false);
   });
   refreshUndo();
   showOverlay(false);
@@ -727,10 +998,17 @@ function doUndo() {
     alert('元に戻せませんでした：' + errMsg(e));
   }).then(function () { return refreshUndo(); }).then(function () { showOverlay(false); });
 }
+/* 元に戻したあと：今開いている画面だけ読み直す（ほかの画面は開いたときに読み直す） */
 function reloadAfterChange() {
-  var jobs = [loadCustomers(false), loadMine(false)];
-  if (Object.keys(state.kpi || {}).length) jobs.push(loadKpi());
-  if (state.cal && state.cal.year) jobs.push(loadCalendar());
+  var jobs = [];
+  state.listStale = true;
+  if (state.tab === 'list') jobs.push(loadCustomers(false));
+  if (state.tab === 'mine') jobs.push(loadMine(false));
+  if (state.tab === 'done') jobs.push(loadDone(false));
+  if (state.tab === 'kpi') {
+    jobs.push(loadKpi());
+    if (state.cal && state.cal.year) jobs.push(loadCalendar());
+  }
   return Promise.all(jobs).catch(function () {});
 }
 
@@ -751,6 +1029,13 @@ function doLogout() {
  *  タブ切り替え
  * ============================================================ */
 function switchTab(tab) {
+  state.tab = tab;
+  // 顧客一覧は列が多いので、画面の横幅いっぱいまで広げる（備考・編集までスクロールなしで見えるように。2026-11-10）
+  var wide = tab === 'list';
+  var mainEl = document.querySelector('#appView main');
+  if (mainEl) mainEl.classList.toggle('wide-main', wide);
+  var headInner = document.querySelector('#appView header .max-w-7xl');
+  if (headInner) headInner.classList.toggle('wide-main', wide);
   var views = document.querySelectorAll('.tab-view');
   for (var i = 0; i < views.length; i++) views[i].classList.add('hidden');
   document.getElementById(tab + 'View').classList.remove('hidden');
@@ -760,13 +1045,16 @@ function switchTab(tab) {
     btns[j].classList.toggle('bg-blue-600', on);
     btns[j].classList.toggle('text-white', on);
   }
-  if (tab === 'list') renderList();
+  // 顧客一覧：ほかの画面で保存して古くなっていたら読み直す（速さ対策：保存のたびに全部読み直さない）
+  if (tab === 'list') { if (state.listStale) loadCustomers(false); else renderList(); }
   if (tab === 'mine') loadMine(false);
+  if (tab === 'done') loadDone(false);
   if (tab === 'dup') loadDup(false);
+  if (tab === 'members') loadMembers();
   if (tab === 'kpi') {
     initKpiTab();
     loadKpi();
-    if (state.user && state.user.役割 === '採用者') loadCalendar();
+    if (state.user && (state.user.役割 === '採用者' || state.user.役割 === '統括')) loadCalendar();
   }
 }
 document.addEventListener('click', function (e) {
@@ -781,7 +1069,7 @@ function initFilterSelects() {
   fillSelect('fMedia', state.options.media);
   fillSelect('fProject', state.options.project);
   fillSelect('fStatus', state.options.status);
-  fillSelect('fOwner', state.owners);
+  fillSelect('fOwner', state.ownerNames || state.owners);
 }
 function fillSelect(id, arr) {
   var el = document.getElementById(id);
@@ -1012,7 +1300,7 @@ function batchBulkSave() {
     if (row.媒体 !== orig.媒体) patch.media = row.媒体;
     if (row.運用アカウント !== orig.運用アカウント) patch.account = row.運用アカウント;
     if ((row.備考 || '') !== (orig.備考 || '')) patch.note = row.備考 || '';
-    if (Object.keys(patch).length) items.push({ no: no, patch: patch });
+    if (Object.keys(patch).length) { patch.matchId = orig.ID; items.push({ no: no, patch: patch }); }
   });
   if (!items.length) {
     msg.className = 'text-xs text-red-600';
@@ -1039,7 +1327,8 @@ function batchBulkSave() {
     msg.className = 'text-xs ' + (fails.length || skipped.length ? 'text-amber-700' : 'text-green-700');
     msg.textContent = parts.join(' ');
     renderBatch();
-    return loadCustomers(false).then(function () { return refreshUndo(); });
+    state.listStale = true;   // 顧客一覧は開いたときに読み直す
+    return refreshUndo();
   }).catch(function (e) {
     msg.className = 'text-xs text-red-600';
     msg.textContent = '保存に失敗しました：' + errMsg(e);
@@ -1215,27 +1504,31 @@ function currentQuery() {
   };
 }
 function hasActiveFilter(q) {
-  return !!(q.word || q.media || q.project || q.owner || q.status || q.dupOnly || q.month);
+  return !!(q.word || q.media || q.project || q.owner || q.status || q.dupOnly || q.month || (q.multi && q.multi.length));
 }
 
 function loadCustomers(showLoad) {
   if (!state.token) return;
-  var q = currentQuery();
+  // まとめて検索中は、その名前だけを全チームから探す（ほかのしぼりこみは使わない。2026-11-13）
+  var q = state.listMulti.length ? { multi: state.listMulti.slice() } : currentQuery();
   var opts = hasActiveFilter(q)
-    ? { mode: 'search', query: q, limit: 500 }
+    ? { mode: 'search', query: q, limit: 2000 }
     : { mode: 'recent', limit: 300 };
+  opts.fresh = !!showLoad;   // 「再読込」ボタンのときはスプシから読み直す（ふだんは数分間のキャッシュを使う）
   if (showLoad) showOverlay(true);
   document.getElementById('listCount').textContent = '読み込み中…';
   document.getElementById('listBody').innerHTML =
-    '<tr><td colspan="11" class="px-3 py-6 text-center text-slate-400 text-sm">読み込み中…</td></tr>';
+    '<tr><td colspan="12" class="px-3 py-6 text-center text-slate-400 text-sm">読み込み中…</td></tr>';
   return call('getCustomers', state.token, opts).then(function (res) {
+    state.listStale = false;
     state.customers = res.rows || [];
     state.listMeta = res || {};
     renderList();
+    if (state.listMulti.length) document.getElementById('listMultiMsg').innerHTML = multiResultHtml_(state.listMulti, res, '顧客一覧の対象外');
   }).catch(function (e) {
     document.getElementById('listCount').textContent = '';
     document.getElementById('listBody').innerHTML =
-      '<tr><td colspan="11" class="px-3 py-4 text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</td></tr>';
+      '<tr><td colspan="12" class="px-3 py-4 text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</td></tr>';
   }).then(function () { if (showLoad) showOverlay(false); });
 }
 
@@ -1243,7 +1536,9 @@ function renderList() {
   var rows = state.customers || [];
   var m = state.listMeta || {};
   var label;
-  if (m.mode === 'search') {
+  if (m.mode === 'search' && state.listMulti.length) {
+    label = 'まとめて検索の結果 ' + (m.total || 0) + ' 件（全チームから）';
+  } else if (m.mode === 'search') {
     label = '検索結果 ' + (m.total || 0) + ' 件（古い順）'
       + (m.truncated ? '（先頭 ' + rows.length + ' 件を表示）' : '')
       + '　全 ' + (m.scanned || 0) + ' 行を検索（全チーム）';
@@ -1256,7 +1551,7 @@ function renderList() {
   var me = String((state.user && state.user.表示担当者名) || '').trim();
   document.getElementById('listBody').innerHTML = rows.map(function (c) {
     var isDup = String(c.重複 || '').indexOf('重複') >= 0;
-    var own = !!me && String(c.担当者 || '').trim() === me;
+    var own = !!c.編集可;
     var statusCell, editCell;
     if (own) {
       var showDate = c.ステータス === '面談予約';
@@ -1273,19 +1568,49 @@ function renderList() {
         + (c.ステータス ? '<span class="inline-block px-2 py-0.5 rounded-full text-xs" style="' + statusStyleAttr_(c.ステータス) + '">' + escHtml(c.ステータス) + '</span>' : '')
         + (c.面談予定日 ? '<div class="text-[11px] text-slate-400 mt-0.5">面談日 ' + escHtml(mdDisplay(c.面談予定日)) + '</div>' : '')
         + '</td>';
-      editCell = '<td></td>';
+      // 自分の顧客でなくても、面談担当だけは変えられるので「編集」を出す
+      editCell = '<td class="px-2 py-2"><button class="list-edit-btn text-xs border rounded px-2 py-1 hover:bg-slate-50 text-slate-500" data-no="' + escAttr(c.no) + '" title="面談担当だけ変えられます">面談担当</button></td>';
     }
-    return '<tr class="border-t hover:bg-slate-50 ' + (isDup ? 'dup-row' : '') + '" data-no="' + escAttr(c.no) + '">'
+    return '<tr class="border-t hover:bg-slate-50 ' + (isDup ? 'dup-row' : (c.oneDone ? 'one-done-row' : '')) + '" data-no="' + escAttr(c.no) + '"'
+      + (c.oneDone ? ' title="面談済み・1ON1済み"' : '') + '>'
       + td(c.no) + td(c.応募日) + td(c.名前) + td(c.ID) + td(c.媒体) + td(c.案件名) + td(c.担当者) + td(c.運用アカウント)
       + statusCell
+      + '<td class="px-3 py-2 list-note-cell" data-no="' + escAttr(c.no) + '">' + listNoteHtml_(c, own) + '</td>'
       + '<td class="px-3 py-2 text-red-600 text-xs">' + (isDup ? '重複あり' + (c.重複元NO ? '（元:' + escHtml(c.重複元NO) + '）' : '') : '') + '</td>'
       + editCell
       + '</tr>';
-  }).join('') || '<tr><td colspan="11" class="px-3 py-4 text-slate-400 text-sm">該当する顧客がありません。</td></tr>';
+  }).join('') || '<tr><td colspan="12" class="px-3 py-4 text-slate-400 text-sm">該当する顧客がありません。</td></tr>';
   refreshListBulkBtn();
   closeEditPanel();
   syncHeadWidths('listHead', 'listBody');
 }
+/* 備考の欄（2026-11-10）：辞退理由などのメモ。顧客リストの「備考」列。自分の顧客は✏️でその場で直せる（押すとすぐ保存） */
+function listNoteHtml_(c, own) {
+  var note = String(c.備考 || '');
+  var shown = note.length > 24 ? note.slice(0, 24) + '…' : note;
+  return '<span class="text-xs text-slate-600" title="' + escAttr(note) + '">' + escHtml(shown) + '</span>'
+    + (own ? ' <button type="button" class="list-note-btn text-xs ' + (note ? 'text-slate-400' : 'border border-dashed rounded px-1.5 py-0.5 text-slate-400') + ' hover:text-blue-600" data-no="' + escAttr(c.no) + '" title="備考を書く">' + (note ? '✏️' : '＋ 備考') + '</button>' : '');
+}
+document.getElementById('listBody').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.list-note-btn') : null;
+  if (!b) return;
+  var no = b.getAttribute('data-no');
+  var c = (state.customers || []).filter(function (x) { return String(x.no) === String(no); })[0];
+  if (!c) return;
+  var v = window.prompt('備考（辞退理由など）を入力してください（空にすると消えます）\n' + (c.名前 || c.ID || ''), c.備考 || '');
+  if (v === null) return;
+  v = String(v).trim();
+  if (v === String(c.備考 || '').trim()) return;
+  showOverlay(true);
+  call('updateCustomerFields', state.token, no, { note: v, matchId: c.ID || '' }).then(function () {
+    c.備考 = v;
+    var cell = document.querySelector('#listBody .list-note-cell[data-no="' + no + '"]');
+    if (cell) cell.innerHTML = listNoteHtml_(c, true);
+    return refreshUndo();
+  }).catch(function (err) {
+    alert('保存に失敗しました：' + errMsg(err));
+  }).then(function () { showOverlay(false); });
+});
 /* その行が、読み込んだ元の値から変わっているか判定する（顧客一覧のクイック編集用） */
 function recomputeListRowDirty(tr) {
   var no = tr.getAttribute('data-no');
@@ -1320,6 +1645,8 @@ function listBulkSave() {
       if (!md) { skipped.push(no + '（面談予定日が未入力）'); return; }
       patch.md = md;
     }
+    var origL = (state.customers || []).filter(function (c) { return String(c.no) === String(no); })[0] || {};
+    patch.matchId = origL.ID;
     items.push({ no: no, patch: patch });
   });
   if (!items.length) {
@@ -1337,7 +1664,7 @@ function listBulkSave() {
     if (skipped.length) parts.push(skipped.length + '件は未入力のため保存していません（' + skipped.join('、') + '）。');
     msg.className = 'text-xs ' + (fails.length || skipped.length ? 'text-amber-700' : 'text-green-700');
     msg.textContent = parts.join(' ');
-    return loadCustomers(false).then(function () { return refreshUndo(); }).then(function () { loadMine(false); });
+    return Promise.all([loadCustomers(false), refreshUndo()]);
   }).catch(function (e) {
     msg.className = 'text-xs text-red-600';
     msg.textContent = '保存に失敗しました：' + errMsg(e);
@@ -1403,6 +1730,21 @@ function openEditPanel(no) {
   mdInput.value = mdDisplay(c.面談予定日);
   panel.querySelector('.edit-md-wrap').classList.toggle('hidden', c.ステータス !== '面談予約');
 
+  // 面談担当：空＝運用者の固定どおり。自分の顧客でないときは面談担当だけ変えられる
+  var ivSel = panel.querySelector('[data-ef="面談担当"]');
+  var auto = c.面談担当個別 ? '' : (c.面談担当 || '');
+  ivSel.innerHTML = '<option value="">' + escHtml(auto ? '（運用者の固定どおり：' + auto + '）' : '（なし）') + '</option>'
+    + selOpts(uniq((state.owners || []).concat(c.面談担当個別 ? [c.面談担当個別] : [])), c.面談担当個別 || '');
+  ivSel.value = c.面談担当個別 || '';
+  var editable = !!c.編集可;
+  panel.querySelectorAll('[data-ef]').forEach(function (el) {
+    if (el.getAttribute('data-ef') !== '面談担当') el.disabled = !editable;
+  });
+  panel.querySelectorAll('.md-cal-btn').forEach(function (b) { b.disabled = !editable; });
+  document.getElementById('editPanelIvNote').textContent = editable
+    ? '面談担当：運用者に固定の面談担当がいればその人になります。イレギュラーのときだけ選び直してください。'
+    : 'この顧客は担当者・面談担当が自分ではないので、面談担当だけ変えられます（自分を選ぶと未対応リストに出ます）。';
+
   panel.classList.remove('hidden');
   try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
 }
@@ -1447,6 +1789,20 @@ function saveEditPanel() {
 
   var orig = (state.customers || []).filter(function (c) { return String(c.no) === String(no); })[0] || {};
   var val = function (f) { return panel.querySelector('[data-ef="' + f + '"]').value; };
+  var ivNew = val('面談担当');
+  var ivChanged = ivNew !== (orig.面談担当個別 || '');
+  var saveIv = function () {
+    return ivChanged ? call('setInterviewer', state.token, no, orig.ID, ivNew) : Promise.resolve();
+  };
+
+  if (!orig.編集可) {
+    if (!ivChanged) { errBox.textContent = '変更がありません。'; return; }
+    showOverlay(true);
+    saveIv().then(function () { return Promise.all([loadCustomers(false), refreshUndo()]); })
+      .catch(function (err) { errBox.textContent = '保存に失敗しました：' + errMsg(err); })
+      .then(function () { showOverlay(false); });
+    return;
+  }
 
   var ageChk = normalizeAgeJs_(val('年齢'));
   if (!ageChk.ok) { errBox.textContent = ageChk.message; return; }
@@ -1469,13 +1825,15 @@ function saveEditPanel() {
   if (status !== (orig.ステータス || '')) patch.status = status;
   if (status === '面談予約' && md !== String(orig.面談予定日 || '')) patch.md = md;
 
-  if (!Object.keys(patch).length) { errBox.textContent = '変更がありません。'; return; }
+  if (!Object.keys(patch).length && !ivChanged) { errBox.textContent = '変更がありません。'; return; }
+  if (Object.keys(patch).length) patch.matchId = orig.ID;   // 同じNOの別人を取り違えないよう、元のIDも送る
 
   showOverlay(true);
-  call('updateCustomerFields', state.token, no, patch).then(function () {
-    return loadCustomers(false);
+  (Object.keys(patch).length ? call('updateCustomerFields', state.token, no, patch) : Promise.resolve()).then(function () {
+    return saveIv();
   }).then(function () {
-    return refreshUndo();
+    return Promise.all([loadCustomers(false), refreshUndo()]);
+  }).then(function () {
   }).catch(function (err) {
     errBox.textContent = '保存に失敗しました：' + errMsg(err);
   }).then(function () { showOverlay(false); });
@@ -1496,11 +1854,16 @@ function loadMine(showLoad) {
   document.getElementById('mineCount').textContent = '読み込み中…';
   document.getElementById('mineBody').innerHTML =
     '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400 text-sm">読み込み中…</td></tr>';
-  return call('getCustomers', state.token, { mode: 'mine', query: { word: word }, limit: 500 }).then(function (res) {
+  loadToday();   // 一番上の「今日の面談」枠
+  loadDoneQuiet_();   // その下の「今日の1ON1」枠（2026-11-13）
+  // まとめて検索中は、その名前だけを出す（2026-11-13）
+  var mq = state.mineMulti.length ? { multi: state.mineMulti.slice() } : { word: word };
+  return call('getCustomers', state.token, { mode: 'mine', query: mq, limit: 500, fresh: !!showLoad }).then(function (res) {
     state.mine = res.rows || [];
     state.mineMeta = res || {};
     state.mineDirty = {};
     renderMine();
+    if (state.mineMulti.length) document.getElementById('mineMultiMsg').innerHTML = multiResultHtml_(state.mineMulti, res, '未対応リストの対象外（面談済み・辞退・重複など）');
   }).catch(function (e) {
     document.getElementById('mineCount').textContent = '';
     document.getElementById('mineBody').innerHTML =
@@ -1509,22 +1872,22 @@ function loadMine(showLoad) {
 }
 function renderMine() {
   var rows = state.mine || [];
-  document.getElementById('mineCount').textContent = '未対応 ' + rows.length + ' 件（古い順）';
+  document.getElementById('mineCount').textContent = (state.mineMulti.length ? 'まとめて検索の結果 ' : '未対応 ') + rows.length + ' 件（古い順）';
   document.getElementById('mineBody').innerHTML = rows.map(function (c) {
     var showDate = c.ステータス === '面談予約';
+    var showLine = c.ステータス === '公式ライン追加';
     return '<tr class="border-t hover:bg-slate-50" data-no="' + escAttr(c.no) + '">'
-      + td(c.no) + td(c.応募日) + td(c.名前) + td(c.ID) + td(c.媒体) + td(c.案件名) + td(c.運用アカウント)
-      + '<td class="px-2 py-1.5 whitespace-nowrap">'
-        + '<span class="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" class="mine-line" data-orig="' + (c.LINE追加 ? '1' : '0') + '"' + (c.LINE追加 ? ' checked' : '') + '><span>LINE追加</span></span>'
-        + '<span class="mine-line-md-wrap inline-flex items-center gap-1 mt-1 hidden">'
-        + '<input type="text" inputmode="numeric" placeholder="追加日 例 9/30" class="mine-line-md border rounded px-1 py-1 text-sm w-24">'
-        + '<button type="button" class="md-cal-btn border rounded px-1 py-1 text-xs" tabindex="-1">📅</button>'
-        + '</span>'
-        + '</td>'
+      + td(c.no) + td(c.応募日) + '<td class="px-3 py-2">' + escHtml(c.名前 == null ? '' : String(c.名前)) + whyBadgeHtml(c.出る理由) + '</td>'
+      + td(c.ID) + td(c.媒体) + td(c.案件名) + td(c.運用アカウント)
       + '<td class="px-2 py-1.5">'
         + '<select class="mine-status border rounded px-1 py-1 text-sm" data-orig="' + escAttr(c.ステータス || '') + '" style="' + statusStyleAttr_(c.ステータス) + '"><option value="">（未設定）</option>' + selOpts(state.options.status, c.ステータス) + '</select>'
         + '<span class="mine-md-wrap inline-flex items-center gap-1 mt-1' + (showDate ? '' : ' hidden') + '">'
         + '<input type="text" inputmode="numeric" placeholder="面談日 例 9/30" class="mine-meeting-date border rounded px-1 py-1 text-sm w-24" value="' + escAttr(mdDisplay(c.面談予定日)) + '">'
+        + '<button type="button" class="md-cal-btn border rounded px-1 py-1 text-xs" tabindex="-1">📅</button>'
+        + '</span>'
+        // 「公式ライン追加」のときだけ、LINE追加日（スプシのQ列）を入れる欄を出す
+        + '<span class="mine-line-wrap inline-flex items-center gap-1 mt-1' + (showLine ? '' : ' hidden') + '">'
+        + '<input type="text" inputmode="numeric" placeholder="LINE追加日 例 9/30" class="mine-line-date border rounded px-1 py-1 text-sm w-28" value="' + escAttr(mdDisplay(c.LINE追加日)) + '">'
         + '<button type="button" class="md-cal-btn border rounded px-1 py-1 text-xs" tabindex="-1">📅</button>'
         + '</span>'
       + '</td>'
@@ -1533,16 +1896,128 @@ function renderMine() {
   refreshMineBulkBtn();
   syncHeadWidths('mineHead', 'mineBody');
 }
+/* 未対応リストに出ている理由の印（担当者／運用者：○○／追加） */
+function whyBadgeHtml(why) {
+  if (!why) return '';
+  var cls = why === '担当者' ? 'bg-blue-50 text-blue-700' : (why === '追加' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800');
+  return ' <span class="text-[10px] px-1.5 py-0.5 rounded ' + cls + ' whitespace-nowrap">' + escHtml(why) + '</span>';
+}
+
+/* ============================================================
+ *  メンバー管理（管理者だけ）
+ * ============================================================ */
+function loadMembers() {
+  showOverlay(true);
+  return call('adminGetMembers', state.token).then(function (res) {
+    state.mb = res || { members: [], interviewers: [], operators: [] };
+    renderMembers();
+  }).catch(function (e) {
+    document.getElementById('mbBody').innerHTML = '<tr><td colspan="9" class="px-3 py-4 text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</td></tr>';
+  }).then(function () { showOverlay(false); });
+}
+function renderMembers() {
+  var mb = state.mb || {};
+  var members = mb.members || [];
+  var have = members.filter(function (m) { return m.有効; }).map(function (m) { return m.表示担当者名; });
+  var cands = uniq((mb.interviewers || []).concat(mb.operators || [])).filter(function (n) { return have.indexOf(n) < 0; });
+  document.getElementById('mbFixed').innerHTML = '<option value="">（固定しない）</option>' + selOpts(mb.interviewers || [], '');
+  document.getElementById('mbCands').innerHTML = cands.map(function (n) {
+    return '<button type="button" class="mb-cand text-xs border rounded-full px-2 py-0.5 hover:bg-slate-50" data-name="' + escAttr(n) + '">' + escHtml(n) + '</button>';
+  }).join('') || '<span class="text-xs text-slate-400">（候補はすべて登録済みです）</span>';
+  var ivOpts = function (sel) {
+    return '<option value="">（固定しない）</option>' + selOpts(uniq((mb.interviewers || []).concat(sel ? [sel] : [])), sel);
+  };
+  document.getElementById('mbBody').innerHTML = members.map(function (m) {
+    var op = m.役割 === '運用者';
+    return '<tr class="border-t' + (m.有効 ? '' : ' opacity-50') + '" data-row="' + escAttr(m.row) + '">'
+      + '<td class="px-2 py-1.5"><input class="mb-name border rounded px-1 py-1 text-sm w-28" value="' + escAttr(m.表示担当者名) + '"></td>'
+      + '<td class="px-2 py-1.5"><select class="mb-role border rounded px-1 py-1 text-sm"><option value="採用者"' + (m.役割 === '採用者' ? ' selected' : '') + '>面談担当</option><option value="運用者"' + (op ? ' selected' : '') + '>運用者</option><option value="統括"' + (m.役割 === '統括' ? ' selected' : '') + '>統括</option></select>'
+        + (m.権限 === 'admin' ? ' <span class="text-[10px] text-slate-400">管理者</span>' : '') + '</td>'
+      + '<td class="px-2 py-1.5"><input class="mb-uid border rounded px-1 py-1 text-sm w-24" value="' + escAttr(m.userId) + '" autocomplete="off"></td>'
+      + '<td class="px-2 py-1.5"><input type="password" class="mb-pw border rounded px-1 py-1 text-sm w-28" placeholder="' + (m.パスワード設定済み ? '設定済み（変える時だけ）' : '未設定') + '" autocomplete="new-password"></td>'
+      + '<td class="px-2 py-1.5"><select class="mb-fixed border rounded px-1 py-1 text-sm"' + (op ? '' : ' disabled') + '>' + ivOpts(m.固定面談担当) + '</select></td>'
+      + '<td class="px-2 py-1.5"><input class="mb-accts border rounded px-1 py-1 text-sm w-48" value="' + escAttr((m.accounts || []).join(', ')) + '"' + (m.userId ? '' : ' disabled placeholder="先にログインIDを保存"') + '></td>'
+      + '<td class="px-2 py-1.5"><input class="mb-team border rounded px-1 py-1 text-sm w-20" value="' + escAttr(m.チーム) + '"></td>'
+      + '<td class="px-2 py-1.5 text-center"><input type="checkbox" class="mb-active"' + (m.有効 ? ' checked' : '') + '></td>'
+      + '<td class="px-2 py-1.5"><button type="button" class="mb-save text-xs bg-blue-600 text-white rounded px-2 py-1" data-perm="' + escAttr(m.権限) + '">保存</button></td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="9" class="px-3 py-4 text-slate-400 text-sm">メンバーがいません。</td></tr>';
+}
+function afterMemberChange_(text) {
+  var msg = document.getElementById('mbMsg');
+  msg.className = 'text-xs text-green-700';
+  msg.textContent = text;
+  // 面談担当の候補（顧客一覧の絞り込み・編集）も新しくする
+  return call('getBootstrap', state.token).then(function (b) {
+    state.owners = b.owners || state.owners;
+    state.ownerNames = b.ownerNames || state.ownerNames;
+    fillSelect('fOwner', state.ownerNames || state.owners);
+  }).catch(function () {}).then(function () { return loadMembers(); });
+}
+function memberAdd() {
+  var name = document.getElementById('mbName').value.trim();
+  var m = {
+    表示担当者名: name, 役割: document.getElementById('mbRole').value,
+    userId: document.getElementById('mbUid').value.trim(), password: document.getElementById('mbPw').value,
+    固定面談担当: document.getElementById('mbRole').value === '運用者' ? document.getElementById('mbFixed').value : '',
+    有効: true, 権限: 'member', accounts: []
+  };
+  if (!name) { alert('名前を入力してください。'); return; }
+  showOverlay(true);
+  call('adminSaveMember', state.token, m).then(function () {
+    document.getElementById('mbName').value = '';
+    document.getElementById('mbUid').value = '';
+    document.getElementById('mbPw').value = '';
+    return afterMemberChange_('「' + name + '」を追加しました。');
+  }).catch(function (e) { alert('追加できませんでした：' + errMsg(e)); }).then(function () { showOverlay(false); });
+}
+function onMbRoleChange() {
+  document.getElementById('mbFixedWrap').classList.toggle('hidden', document.getElementById('mbRole').value !== '運用者');
+}
+function memberAddMissing() {
+  if (!confirm('顧客リストの担当者列にいて、まだメンバーにいない人を、まとめて「面談担当」として追加します。\n（ログインID・パスワードは、あとで1人ずつ設定してください）')) return;
+  showOverlay(true);
+  call('adminAddMissingInterviewers', state.token).then(function (res) {
+    var n = (res.added || []).length;
+    return afterMemberChange_(n ? n + '人を追加しました：' + res.added.join('、') : '追加する人はいませんでした。');
+  }).catch(function (e) { alert('追加できませんでした：' + errMsg(e)); }).then(function () { showOverlay(false); });
+}
+document.getElementById('mbCands').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.mb-cand') : null;
+  if (b) document.getElementById('mbName').value = b.getAttribute('data-name');
+});
+document.getElementById('mbBody').addEventListener('change', function (e) {
+  if (!e.target.classList.contains('mb-role')) return;
+  var tr = e.target.closest('tr');
+  tr.querySelector('.mb-fixed').disabled = e.target.value !== '運用者';
+});
+document.getElementById('mbBody').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.mb-save') : null;
+  if (!b) return;
+  var tr = b.closest('tr');
+  var q = function (c) { return tr.querySelector(c); };
+  var accts = q('.mb-accts').disabled ? null : q('.mb-accts').value.split(/[,、，\s]+/).map(function (v) { return v.trim(); }).filter(function (v) { return v; });
+  var m = {
+    row: Number(tr.getAttribute('data-row')), 表示担当者名: q('.mb-name').value.trim(), 役割: q('.mb-role').value,
+    userId: q('.mb-uid').value.trim(), password: q('.mb-pw').value, 固定面談担当: q('.mb-fixed').value,
+    チーム: q('.mb-team').value.trim(), 有効: q('.mb-active').checked, 権限: b.getAttribute('data-perm') || 'member'
+  };
+  if (accts) m.accounts = accts;
+  showOverlay(true);
+  call('adminSaveMember', state.token, m).then(function () {
+    return afterMemberChange_('「' + m.表示担当者名 + '」を保存しました。');
+  }).catch(function (err) { alert('保存できませんでした：' + errMsg(err)); }).then(function () { showOverlay(false); });
+});
+
 /* その行が、読み込んだ元の値から変わっているか判定する */
 function recomputeMineRowDirty(tr) {
   var no = tr.getAttribute('data-no');
   var orig = (state.mine || []).filter(function (c) { return String(c.no) === String(no); })[0] || {};
-  var lineChecked = tr.querySelector('.mine-line').checked;
   var status = tr.querySelector('.mine-status').value;
-  var lineDiff = lineChecked !== !!orig.LINE追加;
   var statusDiff = status !== (orig.ステータス || '');
   var mdDiff = status === '面談予約' && mdDisplay(orig.面談予定日) !== tr.querySelector('.mine-meeting-date').value.trim();
-  var dirty = lineDiff || statusDiff || mdDiff;
+  var lineDiff = status === '公式ライン追加' && mdDisplay(orig.LINE追加日) !== tr.querySelector('.mine-line-date').value.trim();
+  var dirty = statusDiff || mdDiff || lineDiff;
   if (dirty) state.mineDirty[no] = true; else delete state.mineDirty[no];
   tr.classList.toggle('row-dirty', dirty);
   refreshMineBulkBtn();
@@ -1563,21 +2038,23 @@ function mineBulkSave() {
     var tr = document.querySelector('#mineBody tr[data-no="' + no + '"]');
     if (!tr) return;
     var status = tr.querySelector('.mine-status').value;
-    var lineChecked = tr.querySelector('.mine-line').checked;
-    var patch = { line: lineChecked, status: status };
+    var patch = { status: status };
     if (status === '面談予約') {
       var md = parseMeetingDate(tr.querySelector('.mine-meeting-date').value);
       if (!md) { skipped.push(no + '（面談予定日が未入力）'); return; }
       patch.md = md;
     }
-    if (lineChecked) {
-      var lineDateRaw = tr.querySelector('.mine-line-md').value.trim();
+    if (status === '公式ライン追加') {
+      // 空ならサーバー側で今日の日付を入れる
+      var lineDateRaw = tr.querySelector('.mine-line-date').value.trim();
       if (lineDateRaw) {
         var ld = parseMeetingDate(lineDateRaw);
         if (!ld) { skipped.push(no + '（LINE追加日の形式が正しくありません）'); return; }
         patch.lineDate = ld;
       }
     }
+    var origM = (state.mine || []).filter(function (c) { return String(c.no) === String(no); })[0] || {};
+    patch.matchId = origM.ID;
     items.push({ no: no, patch: patch });
   });
   if (!items.length) {
@@ -1595,7 +2072,8 @@ function mineBulkSave() {
     if (skipped.length) parts.push(skipped.length + '件は未入力のため保存していません（' + skipped.join('、') + '）。');
     msg.className = 'text-xs ' + (fails.length || skipped.length ? 'text-amber-700' : 'text-green-700');
     msg.textContent = parts.join(' ');
-    return loadMine(false).then(function () { return refreshUndo(); }).then(function () { loadCustomers(false); });
+    state.listStale = true;   // 顧客一覧は開いたときに読み直す
+    return Promise.all([loadMine(false), refreshUndo()]);
   }).catch(function (e) {
     msg.className = 'text-xs text-red-600';
     msg.textContent = '保存に失敗しました：' + errMsg(e);
@@ -1720,17 +2198,13 @@ document.getElementById('mineBody').addEventListener('change', function (e) {
   if (!tr) return;
   if (e.target.classList.contains('mine-status')) {
     tr.querySelector('.mine-md-wrap').classList.toggle('hidden', e.target.value !== '面談予約');
+    tr.querySelector('.mine-line-wrap').classList.toggle('hidden', e.target.value !== '公式ライン追加');
     applyStatusSelectColor_(e.target);
-  }
-  if (e.target.classList.contains('mine-line')) {
-    tr.querySelector('.mine-line-md-wrap').classList.toggle('hidden', !e.target.checked);
-  }
-  if (e.target.classList.contains('mine-line') || e.target.classList.contains('mine-status')) {
     recomputeMineRowDirty(tr);
   }
 });
 document.getElementById('mineBody').addEventListener('input', function (e) {
-  if (!e.target.classList.contains('mine-meeting-date')) return;
+  if (!e.target.classList.contains('mine-meeting-date') && !e.target.classList.contains('mine-line-date')) return;
   recomputeMineRowDirty(e.target.closest('tr'));
 });
 
@@ -1749,7 +2223,7 @@ function loadDup(showLoad) {
   document.getElementById('dupCount').textContent = '読み込み中…';
   document.getElementById('dupBody').innerHTML =
     '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400 text-sm">読み込み中…</td></tr>';
-  return call('getCustomers', state.token, { mode: 'search', query: { word: word, dupOnly: true }, limit: 500 }).then(function (res) {
+  return call('getCustomers', state.token, { mode: 'search', query: { word: word, dupOnly: true }, limit: 500, fresh: !!showLoad }).then(function (res) {
     state.dup = res.rows || [];
     state.dupMeta = res || {};
     renderDup();
@@ -1792,22 +2266,23 @@ function initKpiTab() {
     setKpiMode('month');
   }
   var isRecruiter = state.user && state.user.役割 === '採用者';
-  document.getElementById('kpiTargetSetup').classList.toggle('hidden', !isRecruiter);
-  document.getElementById('kpiCalendarWrap').classList.toggle('hidden', !isRecruiter);
-  if (isRecruiter) {
-    document.getElementById('kpiTargetSheetId').value = state.targetSheetId || '';
-    initCalendarControls();
-    refreshTargetEdit();
-  }
+  document.getElementById('kpiTargetSetup').classList.toggle('hidden', !canEditTargets_());
+  var canCal = isRecruiter || state.user.役割 === '統括';   // 統括も面談カレンダーを使える（全員分）
+  document.getElementById('kpiCalendarWrap').classList.toggle('hidden', !canCal);
+  if (canCal) initCalendarControls();
+  if (canEditTargets_()) refreshTargetEdit();
 }
 
 /* 目標をサイト上で編集（目標スプシの「KPI目標」タブへ書き込む） */
-var TARGET_METRICS = ['応募数', 'LINE追加数', 'アポ日程切数', 'アポ予定数（予約）', 'アポ済数（面談完了）', 'YES数', '採用数'];
+var TARGET_METRICS = ['応募数', 'LINE追加数', 'アポ予定数（予約）', 'アポ済数（面談完了）', 'YES数', '採用数', '1ON1予約数', '1ON1済み数'];
+/* 目標を設定（2026-11-10：グループと運用者の目標をシステムで入れる。共通の目標スプシに担当つきで保存） */
+state.tgtPeople = [];
+state.tgtWho = '';
+function canEditTargets_() {
+  return !!state.user && (String(state.user.権限 || '') === 'admin' || state.user.役割 === '採用者' || state.user.役割 === '統括');
+}
 function refreshTargetEdit() {
-  var box = document.getElementById('kpiTargetEdit');
-  var has = !!state.targetSheetId;
-  box.classList.toggle('hidden', !has);
-  if (!has) return;
+  if (!canEditTargets_()) return;
   var sel = document.getElementById('tgtMonth');
   if (sel.options.length === 0) {
     var now = new Date();
@@ -1817,41 +2292,58 @@ function refreshTargetEdit() {
       sel.insertAdjacentHTML('beforeend', '<option value="' + ym + '">' + ym + '</option>');
     }
     sel.value = todayStr().slice(0, 7);
-    document.getElementById('tgtFields').innerHTML = TARGET_METRICS.map(function (m) {
-      return '<label class="text-xs text-slate-500">' + escHtml(m)
-        + '<input type="number" min="0" step="any" data-metric="' + escAttr(m) + '" class="tgt-input block w-full border rounded px-2 py-1.5 text-sm text-slate-800 mt-1"></label>';
-    }).join('');
   }
-  loadTargetEdit();
+  return call('getTargetPeople', state.token).then(function (res) {
+    state.tgtPeople = (res && res.people) || [];
+    if (!state.tgtPeople.some(function (p) { return p.name === state.tgtWho; })) state.tgtWho = state.tgtPeople.length ? state.tgtPeople[0].name : '';
+    renderTargetWho_();
+    return loadTargetEdit();
+  }).catch(function () {});
 }
+function renderTargetWho_() {
+  document.getElementById('tgtWho').innerHTML = state.tgtPeople.map(function (p) {
+    return '<button type="button" class="tgt-who' + (p.kind === 'operator' ? ' op' : '') + (p.name === state.tgtWho ? ' on' : '') + '" data-who="' + escAttr(p.name) + '">'
+      + escHtml(p.label) + '</button>';
+  }).join('') || '<span class="text-xs text-slate-400">目標を入れられる人がいません。</span>';
+}
+document.getElementById('tgtWho').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.tgt-who') : null;
+  if (!b) return;
+  state.tgtWho = b.getAttribute('data-who');
+  renderTargetWho_();
+  loadTargetEdit();
+});
 function loadTargetEdit() {
   var ym = document.getElementById('tgtMonth').value;
   var msg = document.getElementById('tgtMsg');
   msg.textContent = '';
-  return call('getMyKpiTargets', state.token, ym).then(function (res) {
-    var inputs = document.querySelectorAll('.tgt-input');
-    for (var i = 0; i < inputs.length; i++) {
-      var v = res.values ? res.values[inputs[i].getAttribute('data-metric')] : null;
-      inputs[i].value = (v == null) ? '' : v;
-    }
+  if (!state.tgtWho) { document.getElementById('tgtFields').innerHTML = ''; return Promise.resolve(); }
+  return call('getKpiTargetsFor', state.token, ym, state.tgtWho).then(function (res) {
+    var vals = (res && res.values) || {};
+    document.getElementById('tgtFields').innerHTML = ((res && res.metrics) || []).map(function (m) {
+      var v = vals[m];
+      return '<label class="text-sm text-slate-600">' + escHtml(m === '採用数' ? '採用数（LINE締結）' : m)
+        + '<input type="number" min="0" step="any" data-metric="' + escAttr(m) + '" value="' + (v == null ? '' : escAttr(v)) + '" class="tgt-input block w-full border rounded px-3 py-2 text-base text-slate-800 mt-1"></label>';
+    }).join('');
   }).catch(function (e) {
-    msg.className = 'text-xs text-red-600';
+    msg.className = 'text-sm text-red-600';
     msg.textContent = 'エラー：' + errMsg(e);
   });
 }
 function saveTargetEdit() {
   var ym = document.getElementById('tgtMonth').value;
   var msg = document.getElementById('tgtMsg');
+  if (!state.tgtWho) return;
   var values = {};
   var inputs = document.querySelectorAll('.tgt-input');
   for (var i = 0; i < inputs.length; i++) values[inputs[i].getAttribute('data-metric')] = inputs[i].value.trim();
   showOverlay(true);
-  call('saveMyKpiTargets', state.token, ym, values).then(function () {
-    msg.className = 'text-xs text-green-700';
-    msg.textContent = '保存しました。';
+  call('saveKpiTargetsFor', state.token, ym, state.tgtWho, values).then(function () {
+    msg.className = 'text-sm text-green-700';
+    msg.textContent = '「' + state.tgtWho + '」の ' + ym + ' の目標を保存しました。';
     loadKpi();
   }).catch(function (e) {
-    msg.className = 'text-xs text-red-600';
+    msg.className = 'text-sm text-red-600';
     msg.textContent = 'エラー：' + errMsg(e);
   }).then(function () { showOverlay(false); });
 }
@@ -1871,15 +2363,91 @@ document.addEventListener('click', function (e) {
   if (b) { setKpiMode(b.getAttribute('data-kpimode')); loadKpi(); }
 });
 
+/* 見る単位（グループ／個別）の切り替え */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.kpi-view-btn') : null;
+  if (!b) return;
+  var v = b.getAttribute('data-kpiview');
+  if (v === state.kpiView) return;
+  state.kpiView = v;
+  state.kpiKey = '';   // 単位を変えたら、サーバーが自分のグループ／自分を選び直す
+  if (v === 'person') state.kpiKey = (state.user && state.user.表示担当者名) || '';
+  loadKpi();
+});
+function onKpiKeyChange() {
+  state.kpiKey = document.getElementById('kpiKey').value;
+  loadKpi();
+}
+/* グループ／人の選択肢を作る（サーバーが返した「見られる範囲」から） */
+function renderKpiSelector(k) {
+  var btns = document.querySelectorAll('.kpi-view-btn');
+  for (var i = 0; i < btns.length; i++) {
+    var on = btns[i].getAttribute('data-kpiview') === k.view;
+    btns[i].classList.toggle('bg-blue-600', on);
+    btns[i].classList.toggle('text-white', on);
+  }
+  var sel = document.getElementById('kpiKey');
+  var groups = k.groups || [];
+  var html = '';
+  if (k.view === 'group') {
+    document.getElementById('kpiKeyLabel').textContent = 'グループ';
+    html = groups.map(function (g) {
+      return '<option value="' + escAttr(g.key) + '">' + escHtml(g.key) + 'グループ</option>';
+    }).join('');
+  } else {
+    document.getElementById('kpiKeyLabel').textContent = '人';
+    var seen = {};
+    groups.forEach(function (g) {
+      html += '<optgroup label="' + escAttr(g.key + 'グループ') + '">';
+      g.members.forEach(function (p) {
+        seen[p] = true;
+        html += '<option value="' + escAttr(p) + '">' + escHtml(p) + (p === g.key ? '（面談者）' : '（運用者）') + '</option>';
+      });
+      html += '</optgroup>';
+    });
+    if (!seen[k.key]) html += '<option value="' + escAttr(k.key) + '">' + escHtml(k.key) + '</option>';
+  }
+  sel.innerHTML = html;
+  sel.value = k.key;
+}
+/* 全体の表示と、グループ／個別の表示を切り替える */
+function setKpiOverallMode_(on) {
+  document.getElementById('kpiOverallWrap').classList.toggle('hidden', !on);
+  document.getElementById('kpiMainWrap').classList.toggle('hidden', on);
+  document.getElementById('kpiKeyWrap').classList.toggle('hidden', on);
+  if (on) {
+    document.getElementById('kpiTeamWrap').classList.add('hidden');
+    document.getElementById('kpiDoneWrap').classList.add('hidden');   // 面談済みの方の一覧（全体では出さない）
+    var btns = document.querySelectorAll('.kpi-view-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var sel = btns[i].getAttribute('data-kpiview') === 'overall';
+      btns[i].classList.toggle('bg-blue-600', sel);
+      btns[i].classList.toggle('text-white', sel);
+    }
+  }
+  var setup = document.getElementById('kpiTargetSetup');
+  if (setup) setup.classList.toggle('hidden', !canEditTargets_());   // 目標の設定は全体の表示でも出す
+}
 function loadKpi() {
   if (!state.token) return;
   var opts = { mode: kpiMode, year: Number(document.getElementById('kpiYear').value) };
   if (kpiMode === 'quarter') opts.quarter = Number(document.getElementById('kpiQuarter').value);
   else opts.month = Number(document.getElementById('kpiMonth').value);
+  opts.view = state.kpiView;
+  opts.key = state.kpiKey;
 
+  // 全体（管理者・統括だけ）
+  var overall = state.kpiView === 'overall' && canSeeOverall_();
+  setKpiOverallMode_(overall);
+  if (overall) {
+    showOverlay(true);
+    return loadOverview_(opts).then(function () { showOverlay(false); });
+  }
   showOverlay(true);
-  call('getKpiDashboard', state.token, opts).then(function (res) {
+  return call('getKpiDashboard', state.token, opts).then(function (res) {
     state.kpi = res;
+    state.kpiView = res.view;
+    state.kpiKey = res.key;
     renderKpi();
   }).catch(function (e) {
     document.getElementById('kpiOwnBody').innerHTML =
@@ -1895,36 +2463,52 @@ function kpiRateText(current, target) {
 var KPI_PREV = {
   'LINE追加数': '応募数',
   'アポ日程切数': 'LINE追加数',
-  'アポ予定数（予約）': 'アポ日程切数',
+  'アポ予定数（予約）': 'LINE追加数',
   'アポ済数（面談完了）': 'アポ予定数（予約）',
   'YES数': 'アポ済数（面談完了）',
-  '採用数': 'YES数'
+  '採用数': 'YES数',
+  '1ON1予約数': '採用数',
+  '1ON1済み数': '1ON1予約数'
 };
+var KPI_NEW_METRICS = { '1ON1予約数': true, '1ON1済み数': true };
 function renderKpi() {
   var k = state.kpi || {};
-  var counts = (k.own && k.own.counts) || {};
+  var counts = k.counts || {};
   var targets = k.targets || {};
   var toDate = k.targetsToDate || {};
   var metrics = k.metrics || [];
-  document.getElementById('kpiOwnLabel').textContent = k.own ? '（' + k.own.label + '）' : '';
+  renderKpiSelector(k);
+  document.getElementById('kpiOwnLabel').textContent = k.label ? '（' + k.label + '）' : '';
+  var head = '';
+  if (k.view === 'group') {
+    var g = (k.groups || []).filter(function (x) { return x.key === k.key; })[0];
+    var ops = g ? g.members.filter(function (p) { return p !== g.key; }) : [];
+    head = '面談者 ' + k.key + '／運用者 ' + (ops.length ? ops.join('・') : 'なし') + ' の合計です。'
+      + '目標は「目標を設定」で入れた ' + k.key + 'G の目標です。アポ済数は、面談担当者の列＝グループで面談済みになった数、運用者の列＝自分の顧客が面談済みになった数です。';
+  } else {
+    head = k.key + (k.personRole ? '（' + k.personRole + (k.personGroup ? '・' + k.personGroup + 'グループ' : '') + '）' : '')
+      + ' の個人の数字です（担当者が ' + k.key + ' の顧客）。' + (k.personRole === '運用者' ? '目標は「目標を設定」で入れた運用者の目標です。' : '面談担当者の目標はグループの表示で見られます。');
+  }
+  document.getElementById('kpiHead').textContent = head;
 
   document.getElementById('kpiOwnBody').innerHTML = metrics.map(function (metric) {
     var cur = (counts[metric] != null) ? counts[metric] : 0;
-    var hasTarget = k.role === '採用者' && k.hasTargetSheet && targets[metric] != null;
+    var hasTarget = k.hasTargetSheet && targets[metric] != null;
     var tgt = hasTarget ? targets[metric] : null;
     var td2 = hasTarget ? Math.round(toDate[metric] != null ? toDate[metric] : 0) : null;   // 目標スプシと同じく整数に丸める
     var gap = hasTarget ? cur - td2 : null;   // 現状−今日までの目標（マイナス＝遅れ）
     var behind = hasTarget && gap < 0;   // 今日までの目標に届いていない
     var prev = KPI_PREV[metric];
     var rate = prev ? kpiRateText(cur, counts[prev] || 0) : '―';   // 応募数は前の段階が無いので出さない（目標スプシと同じ）
-    return '<tr class="border-t">'
+    return '<tr class="border-t' + (KPI_NEW_METRICS[metric] ? ' bg-purple-50' : '') + '">'
       + '<td class="px-3 py-2">' + escHtml(metric) + '</td>'
       + '<td class="px-3 py-2">' + (hasTarget ? escHtml(String(tgt)) : '―') + '</td>'
       + '<td class="px-3 py-2">' + escHtml(String(cur)) + '</td>'
       + '<td class="px-3 py-2 ' + (behind ? 'text-red-600 font-bold' : '') + '">' + (hasTarget ? escHtml(String(gap)) : '―') + '</td>'
       + '<td class="px-3 py-2">' + rate + '</td>'
       + '<td class="px-3 py-2">' + (hasTarget ? escHtml(String(td2)) : '―') + '</td>'
-      + '</tr>';
+      + '</tr>'
+      + (metric === 'アポ予定数（予約）' ? '<tr><td colspan="6" class="px-3 pb-2 text-[11px] text-slate-400">　└ 予約を入れた日で数えています（日時変更も＋1、キャンセルしても減りません。10日先の面談を追う数字）。参考：面談日がこの期間の方 ' + escHtml(String(counts['面談日が今月の数'] || 0)) + '件</td></tr>' : '');
   }).join('');
 
   var sync = document.getElementById('kpiSyncMsg');
@@ -1938,21 +2522,151 @@ function renderKpi() {
     sync.textContent = '';
   }
 
+  // グループの内訳（人ごと）
   var teamWrap = document.getElementById('kpiTeamWrap');
-  if (k.role === '採用者' && k.team && k.team.length) {
+  var bd = k.breakdown;
+  if (k.view === 'group' && bd && bd.cols && bd.cols.length) {
     teamWrap.classList.remove('hidden');
-    document.getElementById('kpiTeamBody').innerHTML = k.team.map(function (t) {
-      return '<tr class="border-t">'
-        + '<td class="px-3 py-2">' + escHtml(t.氏名) + '</td>'
-        + '<td class="px-3 py-2">' + escHtml(String(t.counts.応募数)) + '</td>'
-        + '<td class="px-3 py-2">' + escHtml(String(t.counts.LINE追加数)) + '</td>'
-        + '<td class="px-3 py-2">' + escHtml(String(t.counts.アポ日程切数)) + '</td>'
-        + '</tr>';
+    var members = bd.members || [];
+    document.getElementById('kpiTeamHead').innerHTML = '<tr><th class="text-left px-3 py-2">指標</th>'
+      + bd.cols.map(function (p) {
+        var tag = p === k.key ? '（面談者）' : (members.indexOf(p) >= 0 ? '' : '（他グループ）');
+        return '<th class="text-right px-3 py-2">' + escHtml(p) + (tag ? '<span class="text-[10px] text-blue-600">' + tag + '</span>' : '') + '</th>';
+      }).join('')
+      + '<th class="text-right px-3 py-2 text-slate-700">合計</th></tr>';
+    // アポ済数の下に「面談済みの方」、1ON1済み数の下に「1ON1済みの方」の行（2026-11-18・19）：押すと下にその人の一覧
+    var listRow = function (kind, label, lists, rowCls, btnCls) {
+      return '<tr class="border-t ' + rowCls + '"><td class="px-3 py-2 text-xs text-slate-500">' + label + '</td>'
+        + bd.cols.map(function (p) {
+            var l = lists[p] || [];
+            if (!l.length) return '<td class="px-3 py-2 text-right text-xs text-slate-300">―</td>';
+            var key = kind + '|' + p, on = state.kpiDoneOpen === key;
+            return '<td class="px-3 py-2 text-right"><button type="button" class="kpi-done-btn tbtn ' + btnCls + (on ? ' on' : '') + '" style="min-width:0" data-p="' + escAttr(key) + '">' + l.length + '名 ' + (on ? '▴' : '▾') + '</button></td>';
+          }).join('') + '<td></td></tr>';
+    };
+    document.getElementById('kpiTeamBody').innerHTML = metrics.map(function (metric) {
+      var doneRow = metric === 'アポ済数（面談完了）' ? listRow('done', '面談済みの方', bd.doneLists || {}, 'bg-blue-50/40', 'b-done')
+        : metric === '1ON1済み数' ? listRow('one', '1ON1済みの方', bd.oneLists || {}, 'bg-purple-50', 'b-fin')
+        : '';
+      return '<tr class="border-t' + (KPI_NEW_METRICS[metric] ? ' bg-purple-50' : '') + '">'
+        + '<td class="px-3 py-2">' + escHtml(metric) + '</td>'
+        + bd.cols.map(function (p) {
+          var c = bd.counts[p] || {};
+          // 1ON1は面談担当者の数字なので、運用者の列には出さない
+          if (KPI_NEW_METRICS[metric] && p !== k.key) return '<td class="px-3 py-2 text-right text-slate-300">―</td>';
+          // 運用者の列は全部の数（2026-11-17）。他のグループが引き取った分を「うち他G」で出す
+          var og = ((bd.otherG || {})[p] || {})[metric];
+          return '<td class="px-3 py-2 text-right">' + escHtml(String(c[metric] || 0))
+            + (og ? '<div class="text-[10px] text-slate-400 whitespace-nowrap">うち他G ' + escHtml(String(og)) + '</div>' : '') + '</td>';
+        }).join('')
+        + '<td class="px-3 py-2 text-right font-bold">' + escHtml(String(counts[metric] || 0)) + '</td>'
+        + '</tr>' + doneRow;
     }).join('');
   } else {
     teamWrap.classList.add('hidden');
   }
+  renderKpiDone_(k);   // 面談済みの方の一覧（2026-11-18）
 }
+
+/* ============================================================
+ *  面談済みの方・1ON1済みの方の一覧（2026-11-18、1ON1は2026-11-19）
+ *   state.kpiDoneOpen＝'done|人' または 'one|人'（個別は 'done|*person*'／'one|*person*'）
+ *   グループの内訳：「面談済みの方」「1ON1済みの方」の行のボタンで、その人の一覧を下に開く
+ *   個別：表の下に「面談済みの方 N名」「1ON1済みの方 N名」（1ON1は面談担当者だけ）
+ * ============================================================ */
+state.kpiDoneOpen = '';
+var WEEK_JA = ['日', '月', '火', '水', '木', '金', '土'];
+function mdWeek_(ymd) {
+  var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return escHtml(ymd || '―');
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number(m[2]) + '/' + Number(m[3]) + '（' + WEEK_JA[d.getDay()] + '）';
+}
+function kpiNameCell_(x) {
+  return '<td class="px-2 py-1.5"><b>' + escHtml(x.name || x.id || ('NO:' + x.no)) + '</b>'
+    + (x.lineName ? ' <span class="line-tag" style="cursor:default">LINE：' + escHtml(x.lineName) + '</span>' : '') + '</td>'
+    + '<td class="px-2 py-1.5 text-xs text-slate-400">' + escHtml(x.id || '') + '</td>';
+}
+function kpiDoneTableHtml_(list, groupKey) {
+  if (!list.length) return '<p class="text-sm text-slate-400">この期間に面談済みの方はいません。</p>';
+  return '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-slate-500 text-xs"><tr>'
+    + '<th class="text-left px-2 py-1.5">面談日</th><th class="text-left px-2 py-1.5">名前</th><th class="text-left px-2 py-1.5">アカウント（ID）</th><th class="text-left px-2 py-1.5">面談担当</th></tr></thead><tbody>'
+    + list.map(function (x) {
+        var other = groupKey && x.group && x.group !== groupKey;
+        return '<tr class="border-t">'
+          + '<td class="px-2 py-1.5 whitespace-nowrap">' + mdWeek_(x.md) + '</td>'
+          + kpiNameCell_(x)
+          + '<td class="px-2 py-1.5 whitespace-nowrap">' + escHtml(x.group || '―')
+            + (other ? ' <span class="text-[10px] font-bold rounded px-1.5 bg-amber-100 text-amber-800">他G</span>' : '') + '</td>'
+          + '</tr>';
+      }).join('') + '</tbody></table></div>';
+}
+function kpiOneTableHtml_(list) {
+  if (!list.length) return '<p class="text-sm text-slate-400">この期間に1ON1済みの方はいません。</p>';
+  return '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-slate-500 text-xs"><tr>'
+    + '<th class="text-left px-2 py-1.5">1ON1日</th><th class="text-left px-2 py-1.5">名前</th><th class="text-left px-2 py-1.5">アカウント（ID）</th><th class="text-left px-2 py-1.5">運用者（担当者）</th></tr></thead><tbody>'
+    + list.map(function (x) {
+        return '<tr class="border-t">'
+          + '<td class="px-2 py-1.5 whitespace-nowrap">' + mdWeek_(x.date) + '</td>'
+          + kpiNameCell_(x)
+          + '<td class="px-2 py-1.5 whitespace-nowrap">' + escHtml(x.owner || '―') + '</td>'
+          + '</tr>';
+      }).join('') + '</tbody></table></div>';
+}
+function kpiListHtml_(kind, list, groupKey) {
+  return kind === 'one' ? kpiOneTableHtml_(list) : kpiDoneTableHtml_(list, groupKey);
+}
+function renderKpiDone_(k) {
+  var box = document.getElementById('kpiDoneWrap');
+  if (!box) return;
+  var period = (k.months || []).map(function (m) { return Number(String(m).slice(5, 7)) + '月'; }).join('・');
+  var open = String(state.kpiDoneOpen || ''), bar = open.indexOf('|');
+  var kind = bar > 0 ? open.slice(0, bar) : '', who = bar > 0 ? open.slice(bar + 1) : '';
+  if (k.view === 'group' && k.breakdown) {
+    var lists = kind === 'one' ? (k.breakdown.oneLists || {}) : (k.breakdown.doneLists || {});
+    if (!kind || !lists[who]) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    var title = kind === 'one' ? '1ON1済みの方' : '面談済みの方';
+    var hint = kind === 'one' ? '1ON1日の新しい順。1ON1済み数に入っている方です' : '面談日の新しい順。「他G」はほかのグループの面談担当が面談した方です';
+    box.innerHTML = '<div class="flex flex-wrap items-center gap-2 mb-2"><h4 class="font-bold text-sm">' + escHtml(who) + ' さんの' + title + '（' + escHtml(period) + '・' + lists[who].length + '名）</h4>'
+      + '<span class="text-[11px] text-slate-400">' + hint + '</span>'
+      + '<button type="button" class="kpi-done-close ml-auto text-xs border rounded px-2 py-1 hover:bg-white">閉じる ×</button></div>'
+      + kpiListHtml_(kind, lists[who], k.key);
+    return;
+  }
+  if (k.view === 'person') {
+    var dl = k.doneList || [], ol = k.oneList || [];
+    var showOne = (k.metrics || []).indexOf('1ON1済み数') >= 0;   // 1ON1は面談担当者だけ
+    var btn = function (kd, label, n, cls) {
+      var on = open === kd + '|*person*';
+      return '<span class="inline-flex items-center gap-2 mr-4"><b class="text-sm">' + label + '</b>'
+        + '<button type="button" class="kpi-done-btn tbtn ' + cls + (on ? ' on' : '') + '" data-p="' + kd + '|*person*">' + n + '名 ' + (on ? '▴' : '▾') + '</button></span>';
+    };
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="flex flex-wrap items-center gap-2' + (who === '*person*' ? ' mb-2' : '') + '">'
+      + btn('done', '面談済みの方', dl.length, 'b-done')
+      + (showOne ? btn('one', '1ON1済みの方', ol.length, 'b-fin') : '')
+      + '<span class="text-[11px] text-slate-400">' + escHtml(period) + '・アポ済数／1ON1済み数に入っている方</span></div>'
+      + (who === '*person*' ? kpiListHtml_(kind, kind === 'one' ? ol : dl, '') : '');
+    return;
+  }
+  box.classList.add('hidden'); box.innerHTML = '';
+}
+document.getElementById('kpiTeamBody').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.kpi-done-btn') : null;
+  if (!b) return;
+  var p = b.getAttribute('data-p');
+  state.kpiDoneOpen = state.kpiDoneOpen === p ? '' : p;
+  renderKpi();
+});
+document.getElementById('kpiDoneWrap').addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('.kpi-done-close')) { state.kpiDoneOpen = ''; renderKpi(); return; }
+  var b = e.target.closest ? e.target.closest('.kpi-done-btn') : null;
+  if (!b) return;
+  var p = b.getAttribute('data-p');
+  state.kpiDoneOpen = state.kpiDoneOpen === p ? '' : p;
+  renderKpi();
+});
 
 function saveTargetSheetId() {
   var id = document.getElementById('kpiTargetSheetId').value.trim();
@@ -1990,17 +2704,34 @@ function initCalendarControls() {
   }
 }
 function loadCalendar() {
-  if (!state.token || !(state.user && state.user.役割 === '採用者')) return;
+  if (!state.token || !(state.user && (state.user.役割 === '採用者' || state.user.役割 === '統括'))) return;
   var year = Number(document.getElementById('calYear').value);
   var month = Number(document.getElementById('calMonth').value);
-  return call('getMeetingCalendar', state.token, { year: year, month: month }).then(function (res) {
+  var whoSel = document.getElementById('calWho');
+  var who = whoSel && whoSel.options.length ? whoSel.value : '';
+  return call('getMeetingCalendar', state.token, { year: year, month: month, who: who }).then(function (res) {
     state.cal = res;
+    renderCalWho_(res);
     // 表示中の月にない日付を選んでいたら選択を外す
     if (state.calDay && state.calDay.slice(0, 7) !== res.year + '-' + pad2c_(res.month)) state.calDay = '';
     renderCalendar(res);
   }).catch(function () {
     document.getElementById('calGrid').innerHTML = '';
   });
+}
+/* 管理者・統括：だれのカレンダーを見るか（2026-11-11）。自分の分／全員／各面談担当のグループ */
+function renderCalWho_(res) {
+  var box = document.getElementById('calWhoBox'), sel = document.getElementById('calWho');
+  if (!res || !res.whoOptions) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  var me = String((state.user && state.user.表示担当者名) || '');
+  var isBoss = state.user && state.user.役割 === '統括';
+  var opts = [];
+  if (!isBoss) opts.push({ v: '', t: '自分の分（' + me + '）' });
+  opts.push({ v: '*', t: '全員' });
+  res.whoOptions.forEach(function (g) { if (isBoss || g !== me) opts.push({ v: g, t: g + 'グループ' }); });
+  var cur = res.who || (isBoss ? '*' : '');
+  sel.innerHTML = opts.map(function (o) { return '<option value="' + escAttr(o.v) + '"' + (o.v === cur ? ' selected' : '') + '>' + escHtml(o.t) + '</option>'; }).join('');
 }
 function pad2c_(n) { return ('0' + n).slice(-2); }
 function renderCalendar(res) {
@@ -2016,79 +2747,224 @@ function renderCalendar(res) {
   for (var i = 0; i < startWeekday; i++) cells.push('<div></div>');
   for (var d = 1; d <= daysInMonth; d++) {
     var ymd = year + '-' + pad2c_(month) + '-' + pad2c_(d);
-    var count = (days[ymd] || []).length;
+    var dayList = days[ymd] || [];
+    var cancelN = dayList.filter(function (c) { return c.ステータス === CAL_CANCEL; }).length;
+    var count = dayList.length - cancelN;   // キャンセル（辞退/ﾌﾞﾛｯｸ）の方は面談○件から除く
     var t = totals[ymd] || {};
     var lines = '';
     if (count) lines += '<div class="text-blue-700 font-bold">面談' + count + '件</div>';
-    if (t.done) lines += '<div class="text-emerald-700">済' + t.done + '</div>';
+    if (cancelN) lines += '<div class="text-slate-400">ｷｬﾝｾﾙ ' + cancelN + '</div>';
+    // 済＝その日に面談した方（面談日がこの日）のうち面談済みの人数（2026-11-10：チェックした日の数ではなく）
+    var doneN = dayList.filter(function (c) { return c.done && c.ステータス !== CAL_CANCEL; }).length;
+    if (doneN) lines += '<div class="text-emerald-700">済 ' + doneN + '/' + count + '</div>';
     if (t.yes) lines += '<div class="text-sky-700">YES ' + t.yes + '</div>';
+    if (t.no) lines += '<div class="text-slate-500">NO ' + t.no + '</div>';
     if (t.hire) lines += '<div class="text-violet-700">採用 ' + t.hire + '</div>';
-    var has = count || t.done || t.yes || t.hire;
+    var oneCount = ((res.ones || {})[ymd] || []).length;
+    if (oneCount) lines += '<div class="text-purple-700 font-bold">1ON1 ' + oneCount + '件</div>';
+    if (t.oneDone) lines += '<div class="text-purple-500">1ON1済 ' + t.oneDone + '</div>';
+    var has = count || cancelN || doneN || t.yes || t.no || t.hire || oneCount || t.oneDone;
     cells.push(
-      '<div data-ymd="' + ymd + '" class="cal-cell cursor-pointer border rounded p-1 min-h-[56px] hover:bg-slate-50'
+      '<div data-ymd="' + ymd + '" class="cal-cell cursor-pointer border rounded-lg p-1.5 min-h-[92px] leading-snug hover:bg-slate-50'
       + (has ? ' bg-blue-50 border-blue-200' : '') + (state.calDay === ymd ? ' ring-2 ring-blue-500' : '') + '">'
-      + '<div class="text-slate-500">' + d + '</div>' + lines
+      + '<div class="text-slate-600 font-bold">' + d + '</div>' + lines
       + '</div>'
     );
   }
   document.getElementById('calGrid').innerHTML = cells.join('');
   renderDayPanel();
 }
+/* 保存していない変更があるときに、日や月を移る前に確認する（OKなら変更を捨てる） */
+function calConfirmDiscard_() {
+  if (!calDirtyCount_()) return true;
+  if (!confirm('面談カレンダーに保存していない変更があります（' + calDirtyCount_() + '件）。保存せずに移動しますか？')) return false;
+  state.calEdits = {}; state.calOneEdits = {}; state.calStatusEdits = {}; state.calLineEdits = {}; state.calOneDateEdits = {}; state.calMoveDate = {};
+  return true;
+}
 document.getElementById('calGrid').addEventListener('click', function (e) {
   var cell = e.target.closest ? e.target.closest('.cal-cell') : null;
   if (!cell) return;
-  state.calDay = cell.getAttribute('data-ymd');
+  var ymd = cell.getAttribute('data-ymd');
+  if (ymd !== state.calDay && !calConfirmDiscard_()) return;
+  state.calDay = ymd;
   renderCalendar(state.cal || {});
 });
-
-/* 選んだ日のパネル：その日の面談の方ごとに「面談済み・YES／NO・採用／不採用」を選ぶ。
-   YES／NOが未定、またはYESで採用が未定の方は、決まるまで次の日以降の「結果待ち」に出続ける。
-   前の日の面談の方に結果を入れた日は「この日に結果を入れた方」に名前が残る。 */
-function calIsPending_(x) {
-  return !x.yesNo || (x.yesNo.type === 'YES' && !x.hire);
-}
-function hirePillsHtml(no, hire) {
-  var cur = hire ? hire.type : '';
-  function pill(type, onCls) {
-    return '<button type="button" class="cal-hire text-xs rounded-full px-3 py-0.5 border '
-      + (cur === type ? onCls : 'border-slate-300 text-slate-500 bg-white hover:bg-slate-50')
-      + '" data-no="' + escAttr(no) + '" data-type="' + type + '">' + type + '</button>';
+/* 年・月を変えたとき */
+function onCalMonthChange() {
+  if (!calConfirmDiscard_()) {
+    // 元の年・月に戻す
+    if (state.cal && state.cal.year) {
+      document.getElementById('calYear').value = state.cal.year;
+      document.getElementById('calMonth').value = state.cal.month;
+    }
+    return;
   }
-  return '<span class="inline-flex gap-1">'
-    + pill('採用', 'bg-violet-700 border-violet-700 text-white font-bold')
-    + pill('不採用', 'bg-gray-500 border-gray-500 text-white font-bold')
-    + '</span>';
+  loadCalendar();
+}
+
+/* 選んだ日のパネル：その日の面談の方ごとに「面談済み・YES／NO・LINE締結」をチェックする。
+   2026-11-09〜：チェックしてもすぐには保存せず、変更を覚えておいて「まとめて保存」で一度に保存する。
+   採用の欄は「LINE締結」のチェック（チェック＝採用として記録。数字管理の採用数に数える）。
+   YES／NOが未定、またはYESでLINE締結がまだの方は、決まるまで次の日以降の「結果待ち」に出続ける。
+   前の日の面談の方に結果を入れた日は「この日に結果を入れた方」に名前が残る。 */
+state.calEdits = {};      // 顧客NO → {done, yn, hire}（保存前の変更）
+state.calOneEdits = {};   // 'NO|ID' → true/false（1ON1済みの保存前の変更）
+state.calOneDateEdits = {};  // 'NO|ID' → 'yyyy-mm-dd'（1ON1日の変更・保存前。2026-11-10）
+state.calMoveDate = {};      // 顧客NO → 'yyyy-mm-dd'（キャンセルの方の日程変更・保存前。2026-11-11）
+state.calLineEdits = {};     // 顧客NO → {name, id}（LINE名の入力・保存前。空＝消す。2026-11-10）
+state.calStatusEdits = {};   // 顧客NO → '辞退/ﾌﾞﾛｯｸ'（キャンセル）または '面談予約'（戻す）の保存前の変更（2026-11-10）
+var CAL_CANCEL = '辞退/ﾌﾞﾛｯｸ';
+/* 画面に出すステータス（保存前のキャンセル／戻すがあればそちら） */
+function calStatusOf_(c) {
+  var k = String(c.no);
+  return Object.prototype.hasOwnProperty.call(state.calStatusEdits, k) ? state.calStatusEdits[k] : String(c.ステータス || '');
+}
+function calIsCanceled_(c) { return calStatusOf_(c) === CAL_CANCEL; }
+
+function calIsPending_(x) {
+  return !x.yesNo || (x.yesNo.type === 'YES' && !x.hire && !x.declined);   // YESのあと辞退した方は待たない
+}
+/* 保存されている状態（followups の方はみな面談済み） */
+function calOrig_(c) {
+  return { done: c.done === undefined ? true : !!c.done, yn: c.yesNo ? c.yesNo.type : '', hire: c.hire ? c.hire.type : '' };
+}
+/* 画面に出す状態（保存前の変更があればそちら）。edits は面談カレンダー用・今日の面談用で別々に持つ */
+function calEffIn_(edits, c) {
+  return edits[String(c.no)] || calOrig_(c);
+}
+function calEff_(c) { return calEffIn_(state.calEdits, c); }
+function calDirtyCount_() {
+  return Object.keys(state.calEdits || {}).length + Object.keys(state.calOneEdits || {}).length + Object.keys(state.calStatusEdits || {}).length + Object.keys(state.calLineEdits || {}).length + Object.keys(state.calOneDateEdits || {}).length;
+}
+/* 変更を覚える（保存されている状態と同じに戻ったら忘れる） */
+function calSetEditIn_(edits, c, next) {
+  var o = calOrig_(c);
+  if (!next.done) { next.yn = ''; next.hire = ''; }
+  if (next.yn !== 'YES') next.hire = '';
+  if (next.yn === 'YES' && !next.hire && o.hire === '不採用' && o.yn === 'YES') next.hire = '不採用';   // 前の「不採用」はそのまま
+  if (next.done === o.done && next.yn === o.yn && next.hire === o.hire) delete edits[String(c.no)];
+  else edits[String(c.no)] = next;
+}
+function calSetEdit_(c, next) { calSetEditIn_(state.calEdits, c, next); }
+/* 保存の手順を作る：人ごとに「面談済み → YES／NO → LINE締結」の順（外すときは逆の順）。personOf(no) で人を探す */
+function calOpsFor_(edits, personOf, day) {
+  var ops = [];
+  Object.keys(edits).forEach(function (no) {
+    var person = personOf(no);
+    if (!person) return;
+    var o = calOrig_(person), e = edits[no];
+    var label = person.名前 || ('NO:' + no);
+    if (!e.done) {
+      if (o.yn) ops.push({ fn: 'setYesNoResult', args: [no, '', day], label: label });   // 採用の記録も一緒に外れる
+      if (o.done) ops.push({ fn: 'setMeetingDone', args: [no, false, day], label: label });
+      return;
+    }
+    if (!o.done) ops.push({ fn: 'setMeetingDone', args: [no, true, day], label: label });
+    if (e.yn !== o.yn) ops.push({ fn: 'setYesNoResult', args: [no, e.yn, day], label: label });
+    var hireBefore = (e.yn === o.yn) ? o.hire : '';   // YES／NOを変えたときは採用の記録が外れている
+    if (e.yn === 'YES' && e.hire !== hireBefore) ops.push({ fn: 'setHireResult', args: [no, e.hire, day], label: label });
+  });
+  return ops;
 }
 /* YES／NOのチェック欄（2マス）。どちらか一方だけ付く */
 function yesNoCellsHtml(c, enabled) {
-  var cur = c.yesNo ? c.yesNo.type : '';
+  var cur = calEff_(c).yn;
   function box(type) {
     return '<td class="px-2 py-1.5 text-center"><input type="checkbox" class="cal-yn" data-no="' + escAttr(c.no) + '" data-type="' + type + '"'
       + (cur === type ? ' checked' : '') + (enabled ? '' : ' disabled') + '></td>';
   }
   return box('YES') + box('NO');
 }
-/* 採用欄：YESの方だけ選べる。未定なら持ち越しの案内、別の日に決めたならその日を出す */
+/* LINE締結の欄：YESの方だけチェックできる。まだなら持ち越しの案内、別の日に決めたならその日を出す */
 function hireCellHtml(c, day) {
-  if (!c.yesNo) return '<span class="text-[11px] text-amber-700">YES／NOが未定→翌日以降に持ち越し</span>';
-  var note = '';
-  if (c.yesNo.type !== 'YES') {
-    if (c.yesNo.day !== day) note = '<span class="text-[11px] text-slate-400">NO（' + escHtml(mdDisplay(c.yesNo.day)) + 'に決定）</span>';
-    return '<span class="text-xs text-slate-300">（YESの方だけ選べます）</span>' + (note ? ' ' + note : '');
+  var e = calEff_(c);
+  if (!e.done) return '<span class="text-xs text-slate-300">（面談済みにすると選べます）</span>';
+  if (!e.yn) return '<span class="text-[11px] text-amber-700">YES／NOが未定→翌日以降に持ち越し</span>';
+  if (e.yn !== 'YES') {
+    var note = (c.yesNo && c.yesNo.type === 'NO' && c.yesNo.day !== day) ? ' <span class="text-[11px] text-slate-400">NO（' + escHtml(mdDisplay(c.yesNo.day)) + 'に決定）</span>' : '';
+    return '<span class="text-xs text-slate-300">（YESの方だけ選べます）</span>' + note;
   }
-  var html = hirePillsHtml(c.no, c.hire);
-  if (!c.hire) html += '<span class="text-[11px] text-amber-700 ml-2">未定→翌日以降に持ち越し</span>';
-  else if (c.hire.day !== day) html += '<span class="text-[11px] text-slate-400 ml-2">' + escHtml(mdDisplay(c.hire.day)) + 'に決定</span>';
+  var on = e.hire === '採用';
+  var html = '<label class="inline-flex items-center gap-1 text-xs cursor-pointer"><input type="checkbox" class="cal-hire" data-no="' + escAttr(c.no) + '"'
+    + (on ? ' checked' : '') + '> LINE締結</label>';
+  if (!on) html += '<span class="text-[11px] text-amber-700 ml-2">' + (e.hire === '不採用' ? '（前に不採用で記録）' : 'まだ→翌日以降も結果待ちに出ます') + '</span>';
+  else if (c.hire && c.hire.type === '採用' && c.hire.day !== day && !state.calEdits[String(c.no)]) html += '<span class="text-[11px] text-slate-400 ml-2">' + escHtml(mdDisplay(c.hire.day)) + 'に締結</span>';
   return html;
+}
+function calIsDirty_(c) { var k = String(c.no); return !!state.calEdits[k] || Object.prototype.hasOwnProperty.call(state.calStatusEdits, k) || Object.prototype.hasOwnProperty.call(state.calLineEdits, k); }
+function calRowCls_(c) { return calIsDirty_(c) ? ' bg-yellow-50' : ''; }
+function calDirtyTag_(c) { return calIsDirty_(c) ? ' <span class="text-[11px] text-amber-700 font-bold">未保存</span>' : ''; }
+/* キャンセルの欄：面談予約などの方は「✕ キャンセル」、キャンセル（辞退/ﾌﾞﾛｯｸ）の方は「📅 日程変更」（2026-11-11：新しい日を選ぶと面談予約に戻る） */
+function cancelCellHtml_(c) {
+  var k = String(c.no);
+  var edited = Object.prototype.hasOwnProperty.call(state.calStatusEdits, k);
+  var orig = String(c.ステータス || '');
+  if (orig === CAL_CANCEL) {
+    var mv = state.calMoveDate[k] || '';
+    return '<label class="inline-flex items-center gap-1 text-xs text-orange-700 font-bold whitespace-nowrap">📅 日程変更'
+      + ' <input type="date" class="cal-resched border rounded px-1 py-0.5 text-xs font-normal' + (mv ? ' border-2 border-amber-400' : '') + '" data-no="' + escAttr(c.no) + '" value="' + escAttr(mv) + '"></label>'
+      + (mv ? ' <button type="button" class="cal-resched-clear text-[11px] text-slate-400 underline" data-no="' + escAttr(c.no) + '">やめる</button>' : '');
+  }
+  if (orig === '対応不可' || orig === '垢バン/否認') return '<span class="text-[11px] text-slate-300">―</span>';
+  if (calEff_(c).done) return '<span class="text-[11px] text-slate-300">（面談済みの方は<br>押せません）</span>';
+  return '<button type="button" class="cbtn c-cancel cal-cancel' + (edited ? ' on' : '') + '" data-no="' + escAttr(c.no) + '">✕ キャンセル</button>';
+}
+/* 名前（大きく）とアカウント名（ID・小さく下に）。名前が空の方はアカウント名を大きく出す（2026-11-10） */
+function calNameHtml_(x) {
+  var nm = String(x.名前 || '').trim(), id = String(x.id || '').trim();
+  return '<span class="cal-nmtx font-bold text-base text-slate-800">' + escHtml(nm || id || ('NO:' + x.no)) + '</span>';
+}
+/* LINE名（2026-11-10）：名前は書きかえず、LINEでの名前を別に入れる。edits は面談カレンダー用・今日の面談用で別々 */
+function lineNameOf_(x, edits) {
+  var k = String(x.no);
+  return Object.prototype.hasOwnProperty.call(edits, k) ? edits[k].name : String(x.lineName || '').trim();
+}
+function lineChipHtml_(x, edits) {
+  var ln = lineNameOf_(x, edits);
+  var attrs = ' data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id || '') + '" data-line="' + escAttr(ln) + '" data-orig="' + escAttr(String(x.lineName || '').trim()) + '"';
+  if (!ln) return '<button type="button" class="line-edit line-add"' + attrs + '>＋ LINE名を入れる</button>';
+  return '<button type="button" class="line-edit line-tag" title="LINE名を直す"' + attrs + '>LINE：' + escHtml(ln) + ' <span class="opacity-60">✏️</span></button>';
+}
+/* 名前の下の行：LINE名・アカウント名（・extra） */
+function calSubHtml_(x, extra, edits) {
+  var nm = String(x.名前 || '').trim(), id = String(x.id || '').trim();
+  var sub = (nm && id) ? 'アカウント：' + id : (id ? '（名前未入力）' : '');
+  return '<div class="mt-1 flex flex-wrap items-center gap-2">' + lineChipHtml_(x, edits || state.calLineEdits)
+    + (sub ? '<span class="text-xs text-slate-400">' + escHtml(sub) + '</span>' : '')
+    + (extra ? '<span class="text-xs">' + extra + '</span>' : '') + '</div>';
+}
+/* ＋LINE名／LINE：〇〇 を押したとき：入力してもらい、保存前の変更として覚える（元と同じなら忘れる） */
+function promptLineName_(btn, edits) {
+  var no = btn.getAttribute('data-no'), id = btn.getAttribute('data-id') || '';
+  var v = window.prompt('LINEの名前を入力してください（空にすると消えます）\nアカウント：' + (id || '―'), btn.getAttribute('data-line') || '');
+  if (v === null) return false;
+  v = String(v).trim();
+  if (v.length > 100) { alert('LINE名が長すぎます（100文字まで）。'); return false; }
+  if (v === (btn.getAttribute('data-orig') || '')) delete edits[String(no)];
+  else edits[String(no)] = { name: v, id: id };
+  return true;
 }
 /* 前の日の面談の方の行（結果待ち／この日に結果を入れた方 で共通） */
 function followRowHtml(x, day) {
-  return '<tr class="border-t">'
-    + '<td class="px-2 py-1.5">' + escHtml(x.名前)
-      + ' <span class="text-[11px] text-slate-500">面談 ' + escHtml(mdDisplay(x.doneDay)) + '</span></td>'
+  return '<tr class="border-t' + calRowCls_(x) + '">'
+    + '<td class="px-2 py-1.5">' + calNameHtml_(x) + calDirtyTag_(x)
+      + calSubHtml_(x, '<span class="text-slate-500">面談 ' + escHtml(mdDisplay(x.md || x.doneDay)) + '</span>') + '</td>'   // 面談日（2026-11-17）
     + yesNoCellsHtml(x, true)
     + '<td class="px-2 py-1.5 whitespace-nowrap">' + hireCellHtml(x, day) + '</td>'
     + '</tr>';
+}
+/* 「まとめて保存」ボタンと件数の表示 */
+function renderCalSaveBar_() {
+  var n = calDirtyCount_();
+  var bars = document.querySelectorAll('.cal-savebar');
+  for (var i = 0; i < bars.length; i++) {
+    var b = bars[i];
+    b.querySelector('.cal-save-count').textContent = n ? '未保存の変更 ' + n + '件' : '変更なし';
+    var save = b.querySelector('.cal-save-btn'), reset = b.querySelector('.cal-reset-btn');
+    save.disabled = !n; reset.disabled = !n;
+    save.classList.toggle('opacity-40', !n); reset.classList.toggle('opacity-40', !n);
+    save.textContent = n ? 'まとめて保存（' + n + '件）' : 'まとめて保存';
+  }
 }
 function renderDayPanel() {
   var panel = document.getElementById('calDayPanel');
@@ -2101,17 +2977,47 @@ function renderDayPanel() {
   document.getElementById('calDayTitle').textContent = Number(p[1]) + '月' + Number(p[2]) + '日';
 
   document.getElementById('calDayList').innerHTML = list.map(function (c) {
-    var hireCell = c.done ? hireCellHtml(c, day) : '<span class="text-xs text-slate-300">（面談済みにすると選べます）</span>';
-    return '<tr class="border-t">'
-      + '<td class="px-2 py-1.5">' + escHtml(c.名前)
-        + (c.ステータス ? ' <span class="text-[11px] px-1.5 py-0.5 rounded-full" style="' + statusStyleAttr_(c.ステータス) + '">' + escHtml(c.ステータス) + '</span>' : '')
+    var e = calEff_(c);
+    var st = calStatusOf_(c);
+    var stEdited = st !== String(c.ステータス || '');
+    var orig = String(c.ステータス || '');
+    // 来なくなった方（「面談予約に戻す」を押した方も保存するまで）：面談済み・YES／NOは押せない
+    var gone = st === CAL_CANCEL || [CAL_CANCEL, '対応不可', '垢バン/否認'].indexOf(orig) >= 0;
+    return '<tr class="border-t' + calRowCls_(c) + (gone ? ' cal-gone' : '') + '">'
+      + '<td class="px-2 py-1.5 cal-nm">' + calNameHtml_(c)
+        + (st ? ' <span class="text-[11px] px-1.5 py-0.5 rounded-full" style="' + statusStyleAttr_(st) + '">' + (stEdited ? '→ ' : '') + escHtml(st) + '</span>' : '')
+        + calDirtyTag_(c)
+        + calSubHtml_(c)
       + '</td>'
-      + '<td class="px-2 py-1.5 text-center"><input type="checkbox" class="cal-done" data-no="' + escAttr(c.no) + '"' + (c.done ? ' checked' : '') + '></td>'
-      + yesNoCellsHtml(c, c.done)
-      + '<td class="px-2 py-1.5 whitespace-nowrap">' + hireCell + '</td>'
+      + '<td class="px-2 py-1.5 text-center"><input type="checkbox" class="cal-done" data-no="' + escAttr(c.no) + '"' + (e.done ? ' checked' : '') + (gone ? ' disabled' : '') + '></td>'
+      + yesNoCellsHtml(c, e.done && !gone)
+      + '<td class="px-2 py-1.5 whitespace-nowrap">' + (gone ? '<span class="text-xs text-slate-400">' + (stEdited ? (st === CAL_CANCEL ? 'キャンセルにします' : '→ ' + mdDisplay(state.calMoveDate[String(c.no)] || day) + ' に日程変更（面談予約に戻ります）') : (st === CAL_CANCEL ? 'キャンセル済み' : st)) + '</span>' : hireCellHtml(c, day)) + '</td>'
+      + '<td class="px-2 py-1.5 text-center">' + cancelCellHtml_(c) + '</td>'
       + '</tr>';
-  }).join('') || '<tr><td colspan="5" class="px-2 py-3 text-sm text-slate-400">この日に面談予定の方はいません。</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="px-2 py-3 text-sm text-slate-400">この日に面談予定の方はいません。</td></tr>';
 
+  // この日の1ON1
+  var ones = (cal.ones && cal.ones[day]) || [];
+  document.getElementById('calOneWrap').classList.toggle('hidden', ones.length === 0);
+  document.getElementById('calOneList').innerHTML = ones.map(function (o) {
+    var key = o.no + '|' + o.id;
+    var edited = Object.prototype.hasOwnProperty.call(state.calOneEdits, key);
+    var on = edited ? state.calOneEdits[key] : !!o.doneDay;
+    var dEdited = Object.prototype.hasOwnProperty.call(state.calOneDateEdits, key);
+    var dval = dEdited ? state.calOneDateEdits[key] : o.date || day;
+    edited = edited || dEdited;
+    return '<tr class="border-t border-purple-100' + (edited ? ' bg-yellow-50' : '') + '">'
+      + '<td class="px-2 py-1.5">' + calNameHtml_(o)
+        + (o.doneDay && !edited ? ' <span class="text-[11px] text-slate-500">' + escHtml(mdDisplay(o.doneDay)) + 'に済み</span>' : '')
+        + (edited ? ' <span class="text-[11px] text-amber-700 font-bold">未保存</span>' : '') + calSubHtml_(o) + '</td>'
+      + '<td class="px-2 py-1.5 text-center"><input type="checkbox" class="cal-one" data-no="' + escAttr(o.no) + '" data-id="' + escAttr(o.id) + '"'
+        + (on ? ' checked' : '') + '></td>'
+      + '<td class="px-2 py-1.5"><input type="date" class="cal-one-date border rounded px-1 py-0.5 text-xs' + (dEdited ? ' border-2 border-amber-400' : '') + '" data-no="' + escAttr(o.no) + '" data-id="' + escAttr(o.id) + '" value="' + escAttr(dval) + '">'
+        + (dEdited ? ' <span class="text-[11px] text-amber-700">→ ' + escHtml(mdDisplay(dval)) + ' に変更</span>' : '') + '</td>'
+      + '</tr>';
+  }).join('');
+
+  // 前の日の面談の方（並びは保存されている状態で決める：チェック中に行が動かないように）
   var todayNos = {};
   list.forEach(function (c) { todayNos[String(c.no)] = true; });
   var earlier = (cal.followups || []).filter(function (x) {
@@ -2125,6 +3031,7 @@ function renderDayPanel() {
   document.getElementById('calCarryList').innerHTML = carry.map(function (x) { return followRowHtml(x, day); }).join('');
   document.getElementById('calDecidedWrap').classList.toggle('hidden', decided.length === 0);
   document.getElementById('calDecidedList').innerHTML = decided.map(function (x) { return followRowHtml(x, day); }).join('');
+  renderCalSaveBar_();
 }
 /* パネルの中の人（その日の面談の方、または前の日の面談の方）を顧客NOで探す */
 function calPerson_(no) {
@@ -2134,48 +3041,890 @@ function calPerson_(no) {
   if (hit) return hit;
   return (cal.followups || []).filter(function (c) { return String(c.no) === String(no); })[0] || null;
 }
-function calSave_(fn, args) {
-  showOverlay(true);
-  return call.apply(null, [fn, state.token].concat(args)).then(function () {
-    return Promise.all([loadCalendar(), loadKpi(), refreshUndo()]);
-  }).catch(function (err) {
-    renderDayPanel();
-    alert('保存に失敗しました：' + errMsg(err));
-  }).then(function () { showOverlay(false); });
-}
 document.getElementById('calDayPanel').addEventListener('change', function (e) {
   var box = e.target;
   var no = box.getAttribute('data-no');
   if (!no) return;
-  var person = calPerson_(no) || {};
+  if (box.classList.contains('cal-resched')) {   // キャンセルの方の日程変更（日付を選ぶと面談予約に戻す）
+    var mk = String(no);
+    if (box.value) { state.calStatusEdits[mk] = '面談予約'; state.calMoveDate[mk] = box.value; }
+    else { delete state.calStatusEdits[mk]; delete state.calMoveDate[mk]; }
+    renderDayPanel();
+    return;
+  }
+  if (box.classList.contains('cal-one-date')) {
+    var did = box.getAttribute('data-id') || '';
+    var dkey = no + '|' + did;
+    if (!box.value || box.value === state.calDay) delete state.calOneDateEdits[dkey];   // 空や元の日なら変更なし（1ON1日を消すのは1ON1管理で）
+    else state.calOneDateEdits[dkey] = box.value;
+    renderDayPanel();
+    return;
+  }
+  if (box.classList.contains('cal-one')) {
+    var cal = state.cal || {};
+    var id = box.getAttribute('data-id') || '';
+    var o = ((cal.ones && cal.ones[state.calDay]) || []).filter(function (x) { return String(x.no) === String(no) && String(x.id) === id; })[0];
+    var key = no + '|' + id;
+    if (o && box.checked === !!o.doneDay) delete state.calOneEdits[key];
+    else state.calOneEdits[key] = box.checked;
+    renderDayPanel();
+    return;
+  }
+  var person = calPerson_(no);
+  if (!person) return;
+  var cur = calEff_(person);
+  var next = { done: cur.done, yn: cur.yn, hire: cur.hire };
   if (box.classList.contains('cal-done')) {
-    if (!box.checked && person.yesNo) {
-      box.checked = true;
-      alert('先にYES／NOのチェックを外してください。');
-      return;
-    }
-    calSave_('setMeetingDone', [no, box.checked, state.calDay]);
+    next.done = box.checked;
   } else if (box.classList.contains('cal-yn')) {
     var type = box.getAttribute('data-type');
-    var next = box.checked ? type : '';
-    // YESを外す・NOに切り替えると採用結果と食い違うので、先に採用／不採用を外してもらう
-    if (person.hire && next !== 'YES') {
-      box.checked = !box.checked;
-      alert('先に採用／不採用の選択を外してください。');
-      return;
-    }
-    calSave_('setYesNoResult', [no, next, state.calDay]);
+    next.yn = box.checked ? type : '';
+  } else if (box.classList.contains('cal-hire')) {
+    next.hire = box.checked ? '採用' : '';
   }
+  calSetEdit_(person, next);
+  renderDayPanel();
 });
+/* キャンセル／面談予約に戻す ボタン（押すたびに 付ける↔外す） */
 document.getElementById('calDayPanel').addEventListener('click', function (e) {
-  var btn = e.target.closest ? e.target.closest('.cal-hire') : null;
+  // LINE名を入れる・直す
+  var lb = e.target.closest ? e.target.closest('.line-edit') : null;
+  if (lb) {
+    if (promptLineName_(lb, state.calLineEdits)) renderDayPanel();
+    return;
+  }
+  // 日程変更をやめる
+  var rc = e.target.closest ? e.target.closest('.cal-resched-clear') : null;
+  if (rc) {
+    var rk = String(rc.getAttribute('data-no'));
+    delete state.calStatusEdits[rk]; delete state.calMoveDate[rk];
+    renderDayPanel();
+    return;
+  }
+  var btn = e.target.closest ? e.target.closest('.cal-cancel') : null;
   if (!btn) return;
   var no = btn.getAttribute('data-no');
-  var type = btn.getAttribute('data-type');
-  var person = calPerson_(no) || {};
-  var cur = person.hire ? person.hire.type : '';
-  calSave_('setHireResult', [no, cur === type ? '' : type, state.calDay]);
+  var person = calPerson_(no);
+  if (!person) return;
+  var k = String(no);
+  if (Object.prototype.hasOwnProperty.call(state.calStatusEdits, k)) delete state.calStatusEdits[k];
+  else if (!calEff_(person).done) state.calStatusEdits[k] = CAL_CANCEL;
+  renderDayPanel();
 });
+/* 変更を取り消す（保存前の状態に戻す） */
+function calResetEdits() {
+  if (!calDirtyCount_()) return;
+  state.calEdits = {}; state.calOneEdits = {}; state.calStatusEdits = {}; state.calLineEdits = {}; state.calOneDateEdits = {}; state.calMoveDate = {};
+  renderDayPanel();
+}
+/* まとめて保存：人ごとに「面談済み → YES／NO → LINE締結」の順に保存する（外すときは逆の順） */
+function calSaveAll() {
+  var n = calDirtyCount_();
+  if (!n) return;
+  var day = state.calDay;
+  var ops = calOpsFor_(state.calEdits, calPerson_, day);
+  var cal = state.cal || {};
+  Object.keys(state.calOneEdits).forEach(function (key) {
+    var i = key.indexOf('|');
+    var no = key.slice(0, i), id = key.slice(i + 1);
+    var o = ((cal.ones && cal.ones[day]) || []).filter(function (x) { return String(x.no) === no && String(x.id) === id; })[0];
+    ops.push({ fn: 'setOneOnOneDone', args: [no, id, state.calOneEdits[key]], label: (o ? o.名前 : 'NO:' + no) + '（1ON1）' });
+  });
+  // キャンセル（辞退/ﾌﾞﾛｯｸ）／面談予約に戻す：ステータスを書きかえる（面談日はこの日のまま）
+  // 1ON1日の変更
+  Object.keys(state.calOneDateEdits).forEach(function (key) {
+    var i = key.indexOf('|');
+    var no = key.slice(0, i), id = key.slice(i + 1);
+    var o = ((cal.ones && cal.ones[day]) || []).filter(function (x) { return String(x.no) === no && String(x.id) === id; })[0];
+    ops.push({ fn: 'setOneOnOne', args: [no, id, state.calOneDateEdits[key]], label: (o ? o.名前 : 'NO:' + no) + '（1ON1日の変更）' });
+  });
+  // LINE名
+  Object.keys(state.calLineEdits).forEach(function (no) {
+    var le = state.calLineEdits[no];
+    ops.push({ fn: 'setLineName', args: [no, le.id || '', le.name], label: 'NO:' + no + '（LINE名）' });
+  });
+  Object.keys(state.calStatusEdits).forEach(function (no) {
+    var c = calPerson_(no);
+    if (!c) return;
+    var st = state.calStatusEdits[no];
+    var patch = { status: st, matchId: c.id || '' };
+    if (st === '面談予約') patch.md = state.calMoveDate[no] || day;   // 日程変更で選んだ日
+    ops.push({ fn: 'updateCustomerFields', args: [no, patch], label: (c.名前 || 'NO:' + no) + (st === CAL_CANCEL ? '（キャンセル）' : '（日程変更）') });
+  });
+  showOverlay(true);
+  call('saveCalendarBulk', state.token, ops.map(function (x) { return { fn: x.fn, args: x.args }; })).then(function (res) {
+    var fails = ((res && res.results) || []).map(function (r, i) { return r.ok ? null : ops[i].label + '：' + r.message; }).filter(Boolean);
+    state.calEdits = {}; state.calOneEdits = {}; state.calStatusEdits = {}; state.calLineEdits = {}; state.calOneDateEdits = {}; state.calMoveDate = {};
+    state.listStale = true;   // 顧客一覧は開いたときに読み直す
+    return Promise.all([loadCalendar(), loadKpi(), refreshUndo()]).then(function () {
+      if (fails.length) alert('保存できなかったものがあります：\n' + fails.join('\n'));
+    });
+  }).catch(function (err) {
+    alert('保存に失敗しました：' + errMsg(err));
+  }).then(function () { showOverlay(false); });
+}
+
+/* ============================================================
+ *  数字管理「全体」（2026-11-10 追加・管理者と統括だけ）
+ *   上に全体の合計（6枚のカード）、下にグループごと。「詳細 ▾」で人ごと（運用者の面談済数も）、
+ *   「面談済の方 ▾」でその月に面談済みになったクライアント名を出す。項目ごとに色を分ける。
+ * ============================================================ */
+var OV_COLORS = {
+  '応募数': '#6366F1',               // CW応募数：藍
+  'LINE追加数': '#06B6D4',           // LINE追加数：水色
+  'アポ予定数（予約）': '#F59E0B',     // 面談予約数：オレンジ
+  'アポ済数（面談完了）': '#3B82F6',   // 面談実施数：青
+  '採用数': '#22C55E',               // LINE締結数：緑
+  '1ON1済み数': '#A855F7'            // 1ON1実施数：紫
+};
+state.ovOpen = {};      // グループ → 詳細を開いているか
+state.ovListOpen = {};  // 'グループ|人' → 面談済の方を開いているか
+function canSeeOverall_() {
+  return !!state.user && (String(state.user.権限 || '') === 'admin' || state.user.役割 === '統括');
+}
+function loadOverview_(opts) {
+  return call('getKpiOverview', state.token, opts).then(function (res) {
+    state.ov = res;
+    renderOverview();
+  }).catch(function (e) {
+    document.getElementById('ovTiles').innerHTML = '<div class="text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</div>';
+    document.getElementById('ovGroups').innerHTML = '';
+  });
+}
+function ovPct_(c, t) { return t ? Math.min(100, Math.round(c / t * 100)) : 0; }
+function ovBehind_(c, td) { return td != null && c < Math.round(td); }
+function ovBar_(c, t, color) {
+  return '<div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:' + ovPct_(c, t) + '%;background:' + color + '"></div></div>';
+}
+function renderOverview() {
+  var ov = state.ov || {};
+  var metrics = ov.metrics || [];
+  var tot = ov.total || { counts: {}, targets: {}, targetsToDate: {} };
+  var m0 = (ov.months || [])[0] || '';
+  document.getElementById('ovPeriod').textContent = (ov.months || []).length > 1 ? ov.months[0] + '〜' + ov.months[ov.months.length - 1] : m0;
+  document.getElementById('ovTiles').innerHTML = metrics.map(function (m) {
+    var c = tot.counts[m.key] || 0, t = tot.targets[m.key], td = tot.targetsToDate[m.key];
+    var color = OV_COLORS[m.key] || '#64748B', behind = ovBehind_(c, td);
+    return '<div class="rounded-xl border border-slate-200 bg-white p-5" style="border-top:6px solid ' + color + '">'
+      + '<div class="text-base font-bold" style="color:' + color + '">' + escHtml(m.label) + '</div>'
+      + '<div class="text-5xl font-bold my-1 ' + (behind ? 'text-red-600' : 'text-slate-800') + '">' + c + '</div>'
+      + '<div class="text-sm text-slate-500 mb-2">目標 ' + (t == null ? '―' : t) + (t ? '（' + ovPct_(c, t) + '%）' : '') + (behind ? ' <span class="text-red-500">遅れ</span>' : '') + '</div>'
+      + ovBar_(c, t, color) + '</div>';
+  }).join('');
+
+  document.getElementById('ovGroups').innerHTML = (ov.groups || []).map(function (g) {
+    var open = !!state.ovOpen[g.key];
+    var head = '<div class="flex flex-wrap items-center gap-6 px-5 py-4">'
+      + '<div class="w-28"><div class="font-bold text-xl">' + escHtml(g.name) + '</div>'
+        + (g.hasTarget ? '' : '<div class="text-xs text-slate-400">目標スプシ未登録</div>') + '</div>'
+      + metrics.map(function (m) {
+          var c = g.counts[m.key] || 0, t = g.targets[m.key], td = g.targetsToDate[m.key];
+          var color = OV_COLORS[m.key] || '#64748B', behind = ovBehind_(c, td);
+          return '<div class="min-w-[120px]"><div class="text-sm font-bold" style="color:' + color + '">' + escHtml(m.label) + '</div>'
+            + '<div class="flex items-baseline gap-1 mb-1"><span class="text-3xl font-bold ' + (behind ? 'text-red-600' : '') + '">' + c + '</span>'
+            + '<span class="text-sm text-slate-400">/ ' + (t == null ? '―' : t) + '</span></div>'
+            + ovBar_(c, t, color) + '</div>';
+        }).join('')
+      + '<button type="button" class="ov-toggle ml-auto text-sm font-bold border-2 rounded-lg px-4 py-2 hover:bg-slate-50" data-g="' + escAttr(g.key) + '">' + (open ? '閉じる ▴' : '詳細 ▾') + '</button></div>';
+    var detail = !open ? '' : '<div class="border-t bg-slate-50 px-5 py-3 overflow-x-auto"><table class="w-full text-base"><thead class="text-sm text-slate-500"><tr><th class="text-left py-2">人</th>'
+      + metrics.map(function (m) { return '<th class="text-right px-2" style="color:' + (OV_COLORS[m.key] || '') + '">' + escHtml(m.label) + '</th>'; }).join('')
+      + '<th class="text-left px-2">面談済の方</th></tr></thead><tbody>'
+      + (g.people || []).map(function (p) {
+          var lk = g.key + '|' + p.name;
+          var names = p.doneNames || [];
+          return '<tr class="border-t"><td class="py-2.5 whitespace-nowrap font-bold">' + escHtml(p.name) + ' <span class="text-xs font-normal text-slate-400">' + escHtml(p.role) + '</span></td>'
+            + metrics.map(function (m) {
+                var v = p.counts[m.key];
+                var strong = m.key === 'アポ済数（面談完了）';
+                var og = (p.other || {})[m.key];   // 他のグループが引き取った分（2026-11-17）
+                return '<td class="text-right px-2' + (strong ? ' font-bold' : '') + '"' + (strong ? ' style="color:' + OV_COLORS[m.key] + '"' : '') + '>' + (v == null ? '<span class="text-slate-300">―</span>' : v)
+                  + (og && v != null ? '<div class="text-[10px] font-normal text-slate-400 whitespace-nowrap">うち他G ' + og + '</div>' : '') + '</td>';
+              }).join('')
+            + '<td class="px-2">' + (names.length
+                ? '<div class="relative inline-block"><button type="button" class="ov-list text-sm border rounded-lg px-3 py-1.5 bg-white whitespace-nowrap" data-k="' + escAttr(lk) + '">面談済の方 ' + names.length + '名 ' + (state.ovListOpen[lk] ? '▴' : '▾') + '</button>'
+                  + (state.ovListOpen[lk] ? '<div class="absolute z-10 mt-1 bg-white border rounded-lg shadow p-3 text-sm w-56 max-h-60 overflow-auto">'
+                      + names.map(function (n) { return '<div class="py-0.5 border-b last:border-0">' + escHtml(n) + '</div>'; }).join('') + '</div>' : '')
+                  + '</div>'
+                : '<span class="text-xs text-slate-300">―</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    return '<div class="rounded-xl border border-slate-200 bg-white">' + head + detail + '</div>';
+  }).join('') || '<div class="text-sm text-slate-400">グループがありません。</div>';
+}
+document.getElementById('ovGroups').addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target.closest('.ov-toggle') : null;
+  if (t) { var g = t.getAttribute('data-g'); state.ovOpen[g] = !state.ovOpen[g]; renderOverview(); return; }
+  var l = e.target.closest ? e.target.closest('.ov-list') : null;
+  if (l) { var k = l.getAttribute('data-k'); state.ovListOpen[k] = !state.ovListOpen[k]; renderOverview(); }
+});
+
+/* ============================================================
+ *  未対応リストの「今日の面談」枠（2026-11-09 追加）
+ *   面談日（R列）が今日の方（担当者か面談担当が自分）を一番上に出し、
+ *   面談済み → YES／NO → LINE締結 をボタンで選んで「まとめて保存」で一度に保存する。
+ *   YES／NOは最初から押せて、押すと面談済みにも✓が付く。YESならLINE締結が出る。保存の中身は面談カレンダーと同じ。
+ *   2026-11-10：日時変更（R列の面談日を変える）とキャンセル（ステータスを「辞退/ﾌﾞﾛｯｸ」に）も足した。
+ * ============================================================ */
+state.today = { day: '', list: [] };
+state.todayEdits = {};   // 顧客NO → {done, yn, hire}
+state.todayMove = {};    // 顧客NO → {md:'yyyy-mm-dd'}（日時変更）または {cancel:true}（キャンセル）
+state.todayLineEdits = {};   // 顧客NO → {name, id}（LINE名・保存前）
+
+function todayYmdJs_() {
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2c_(d.getMonth() + 1) + '-' + pad2c_(d.getDate());
+}
+function loadToday() {
+  if (!state.token) return Promise.resolve();
+  var day = todayYmdJs_();
+  var p = day.split('-');
+  return call('getMeetingCalendar', state.token, { year: Number(p[0]), month: Number(p[1]) }).then(function (res) {
+    // キャンセル（辞退/ﾌﾞﾛｯｸ）・対応不可・垢バンの方は今日の枠に出さない
+    var drop = ['辞退/ﾌﾞﾛｯｸ', '対応不可', '垢バン/否認'];
+    state.today = { day: day, list: (((res && res.days) || {})[day] || []).filter(function (c) { return drop.indexOf(c.ステータス) < 0; }) };
+    renderToday();
+  }).catch(function () {
+    state.today = { day: day, list: [] };
+    renderToday();
+  });
+}
+function todayPerson_(no) {
+  return (state.today.list || []).filter(function (c) { return String(c.no) === String(no); })[0] || null;
+}
+function tbtnHtml_(cls, on, label, act, no) {
+  return '<button type="button" class="tbtn ' + cls + (on ? ' on' : '') + '" data-act="' + act + '" data-no="' + escAttr(no) + '">'
+    + '<span class="mk">' + (on ? '✓' : '') + '</span>' + label + '</button>';
+}
+function renderToday() {
+  var wrap = document.getElementById('todayWrap');
+  var list = state.today.list || [];
+  if (!list.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  var p = state.today.day.split('-');
+  document.getElementById('todayTitle').textContent = Number(p[1]) + '/' + Number(p[2]);
+  document.getElementById('todayTotal').textContent = list.length;
+  document.getElementById('todayDone').textContent = list.filter(function (c) { return !!c.done; }).length;
+  document.getElementById('todayBody').innerHTML = list.map(function (c) {
+    var key = String(c.no);
+    var e = calEffIn_(state.todayEdits, c);
+    var mv = state.todayMove[key] || {};
+    var resEdited = !!state.todayEdits[key];
+    var dirty = resEdited || !!mv.md || !!mv.cancel || Object.prototype.hasOwnProperty.call(state.todayLineEdits, key);
+    var lockRes = !!mv.md || !!mv.cancel;                 // 日時変更・キャンセルのときは面談結果を選べない
+    var lockMove = resEdited || (!!c.done && !mv.md);     // 面談結果を選んだ（または面談済み）ときは日時変更・キャンセルできない
+    var st = mv.cancel ? '辞退/ﾌﾞﾛｯｸ' : (e.done ? '面談済み' : (c.ステータス || ''));
+    var btns;
+    if (lockRes) {
+      btns = '<span class="text-xs text-slate-400">（' + (mv.cancel ? 'キャンセル' : '日時変更') + 'のときは選べません）</span>';
+    } else {
+      btns = tbtnHtml_('b-done', e.done, '面談済み', 'done', c.no)
+        + tbtnHtml_('b-yes', e.yn === 'YES', 'YES', 'YES', c.no)
+        + tbtnHtml_('b-no', e.yn === 'NO', 'NO', 'NO', c.no);
+      if (e.yn === 'YES') btns += tbtnHtml_('b-line', e.hire === '採用', 'LINE締結', 'line', c.no);
+    }
+    var move;
+    if (lockMove && !mv.md && !mv.cancel) {
+      move = '<span class="text-xs text-slate-300">（面談結果を入れたときは変えられません）</span>';
+    } else {
+      move = '<div class="flex flex-wrap items-center gap-2">'
+        + '<input type="date" class="today-md border rounded px-2 py-1 text-xs' + (mv.md ? ' border-2 border-amber-400' : '') + '" data-no="' + escAttr(c.no) + '" value="' + escAttr(mv.md || '') + '"' + (mv.cancel ? ' disabled style="opacity:.35"' : '') + '>'
+        + (mv.md ? '<span class="text-[11px] text-amber-700">→ ' + escHtml(mdDisplay(mv.md)) + ' に変更</span>' : '')
+        + (mv.md ? '' : tbtnHtml_('b-cancel', !!mv.cancel, 'キャンセル', 'cancel', c.no))
+        + '</div>';
+    }
+    return '<tr class="border-t' + (dirty ? ' today-dirty' : '') + '">'
+      + '<td class="px-4 py-2"><div class="font-bold text-base">' + escHtml(String(c.名前 || '').trim() || c.id || ('NO:' + c.no)) + (dirty ? ' <span class="text-[11px] text-amber-700">未保存</span>' : '') + '</div>'
+        + calSubHtml_(c, '', state.todayLineEdits) + '</td>'
+      + '<td class="px-2 py-2 text-xs">' + escHtml(c.担当者 || '') + '</td>'
+      + '<td class="px-2 py-2">' + (st ? '<span class="text-[11px] px-2 py-0.5 rounded-full" style="' + statusStyleAttr_(st) + '">' + escHtml(st) + '</span>' : '') + '</td>'
+      + '<td class="px-2 py-2"><div class="flex flex-wrap gap-1.5">' + btns + '</div></td>'
+      + '<td class="px-2 py-2">' + move + '</td>'
+      + '</tr>';
+  }).join('');
+  var n = todayDirtyCount_();
+  document.getElementById('todayCount').textContent = n ? '未保存の変更 ' + n + '件' : '変更なし';
+  var save = document.getElementById('todaySaveBtn'), reset = document.getElementById('todayResetBtn');
+  save.disabled = !n; reset.disabled = !n;
+  save.classList.toggle('opacity-40', !n); reset.classList.toggle('opacity-40', !n);
+  save.textContent = n ? 'まとめて保存（' + n + '件）' : 'まとめて保存';
+}
+/* 変更のある人の数（面談結果・日時変更・キャンセルのどれか） */
+function todayDirtyCount_() {
+  var keys = {};
+  Object.keys(state.todayEdits).forEach(function (k) { keys[k] = true; });
+  Object.keys(state.todayMove).forEach(function (k) { var m = state.todayMove[k]; if (m && (m.md || m.cancel)) keys[k] = true; });
+  Object.keys(state.todayLineEdits).forEach(function (k) { keys[k] = true; });
+  return Object.keys(keys).length;
+}
+document.getElementById('todayBody').addEventListener('click', function (ev) {
+  var lb = ev.target.closest ? ev.target.closest('.line-edit') : null;
+  if (lb) {
+    if (promptLineName_(lb, state.todayLineEdits)) renderToday();
+    return;
+  }
+  var b = ev.target.closest ? ev.target.closest('.tbtn') : null;
+  if (!b) return;
+  var c = todayPerson_(b.getAttribute('data-no'));
+  if (!c) return;
+  var key = String(c.no);
+  var act = b.getAttribute('data-act');
+  if (act === 'cancel') {
+    var mv = state.todayMove[key] || {};
+    if (mv.cancel) delete state.todayMove[key]; else state.todayMove[key] = { cancel: true };
+    renderToday();
+    return;
+  }
+  var cur = calEffIn_(state.todayEdits, c);
+  var next = { done: cur.done, yn: cur.yn, hire: cur.hire };
+  if (act === 'done') next.done = !cur.done;
+  else if (act === 'YES' || act === 'NO') {
+    next.yn = cur.yn === act ? '' : act;
+    if (next.yn) next.done = true;   // YES／NOを押したら面談済みにも✓
+  }
+  else if (act === 'line') next.hire = cur.hire === '採用' ? '' : '採用';
+  calSetEditIn_(state.todayEdits, c, next);
+  renderToday();
+});
+document.getElementById('todayBody').addEventListener('change', function (ev) {
+  var el = ev.target;
+  if (!el.classList.contains('today-md')) return;
+  var key = String(el.getAttribute('data-no'));
+  if (el.value && el.value !== state.today.day) state.todayMove[key] = { md: el.value };
+  else delete state.todayMove[key];
+  renderToday();
+});
+function todayReset() {
+  state.todayEdits = {};
+  state.todayMove = {};
+  state.todayLineEdits = {};
+  renderToday();
+}
+function todaySaveAll() {
+  var ops = calOpsFor_(state.todayEdits, todayPerson_, state.today.day);
+  Object.keys(state.todayMove).forEach(function (no) {
+    var mv = state.todayMove[no], c = todayPerson_(no);
+    if (!c || !mv) return;
+    var label = c.名前 || ('NO:' + no);
+    if (mv.cancel) ops.push({ fn: 'updateCustomerFields', args: [no, { status: '辞退/ﾌﾞﾛｯｸ', matchId: c.id || '' }], label: label + '（キャンセル）' });
+    else if (mv.md) ops.push({ fn: 'updateCustomerFields', args: [no, { status: '面談予約', md: mv.md, matchId: c.id || '' }], label: label + '（日時変更）' });
+  });
+  Object.keys(state.todayLineEdits).forEach(function (no) {
+    var le = state.todayLineEdits[no], c = todayPerson_(no);
+    ops.push({ fn: 'setLineName', args: [no, le.id || '', le.name], label: ((c && c.名前) || ('NO:' + no)) + '（LINE名）' });
+  });
+  if (!ops.length) return;
+  showOverlay(true);
+  call('saveCalendarBulk', state.token, ops.map(function (x) { return { fn: x.fn, args: x.args }; })).then(function (res) {
+    var fails = ((res && res.results) || []).map(function (r, i) { return r.ok ? null : ops[i].label + '：' + r.message; }).filter(Boolean);
+    state.todayEdits = {};
+    state.todayMove = {};
+    state.todayLineEdits = {};
+    state.listStale = true;
+    return Promise.all([loadToday(), loadMine(false), refreshUndo()]).then(function () {
+      if (fails.length) alert('保存できなかったものがあります：\n' + fails.join('\n'));
+    });
+  }).catch(function (err) {
+    alert('保存に失敗しました：' + errMsg(err));
+  }).then(function () { showOverlay(false); });
+}
+
+/* ============================================================
+ *  面談済みタブ（1ON1管理）（2026-11-06 追加・面談者と管理者のみ）
+ *   面談済みの方に、採用なら1ON1日（日付だけ）・1ON1済みを入れる。記録はスプシの「1ON1管理」シート。
+ * ============================================================ */
+function loadDone(fresh) {
+  if (!state.token) return Promise.resolve();
+  if (fresh && doneDirtyCount_() && !confirm('1ON1管理に保存していない変更があります（' + doneDirtyCount_() + '件）。保存せずに読み直しますか？')) return Promise.resolve();
+  if (fresh) state.doneEdits = {};
+  showOverlay(true);
+  return call('getDoneList', state.token, { fresh: !!fresh }).then(function (res) {
+    state.done = (res && res.items) || [];
+    renderDone();
+  }).catch(function (e) {
+    document.getElementById('doneBody').innerHTML =
+      '<tr><td colspan="10" class="px-3 py-4 text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</td></tr>';
+  }).then(function () { showOverlay(false); });
+}
+function doneState_(x) {
+  if (x.one && x.one.declined) return 'declined';
+  if (x.one && x.one.doneDay) return 'fin';
+  if (x.one && x.one.date) return 'booked';
+  if (x.hire && x.hire.type === '採用') return 'wait';
+  return 'other';
+}
+/* 2026-11-12：1ON1管理も「まとめて保存」にする。変えた内容は state.doneEdits に覚えておく
+   'NO|ID' → { date: 'yyyy-mm-dd'|''（1ON1日）, fin: true/false（1ON1済み）, decline: true/false（辞退） }（変えた項目だけ） */
+state.doneEdits = {};
+function doneKey_(x) { return x.no + '|' + x.id; }
+function doneFind_(no, id) {
+  return (state.done || []).filter(function (x) { return String(x.no) === String(no) && String(x.id) === String(id); })[0] || null;
+}
+/* 画面に出す状態（保存前の変更があればそちら） */
+function doneEff_(x) {
+  var e = state.doneEdits[doneKey_(x)] || {}, o = x.one || {};
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(e, k); };
+  var declined = has('decline') ? e.decline : !!o.declined;
+  var date = declined ? '' : (has('date') ? e.date : (o.date || ''));
+  var fin = (!declined && date) ? (has('fin') ? e.fin : !!o.doneDay) : false;
+  return { declined: declined, date: date, fin: fin, edited: Object.keys(e).length > 0 };
+}
+/* 変更を覚える（元と同じに戻ったら忘れる） */
+function setDoneEdit_(x, patch) {
+  var k = doneKey_(x), o = x.one || {};
+  var e = Object.assign({}, state.doneEdits[k] || {}, patch);
+  var has = function (p) { return Object.prototype.hasOwnProperty.call(e, p); };
+  var origDeclined = !!o.declined, origDate = origDeclined ? '' : (o.date || ''), origFin = !origDeclined && !!o.doneDay;
+  if (has('decline') && e.decline === origDeclined) delete e.decline;
+  var declined = has('decline') ? e.decline : origDeclined;
+  if (declined) { delete e.date; delete e.fin; }   // 辞退なら1ON1日・1ON1済みは使わない
+  else {
+    if (has('date') && e.date === origDate) delete e.date;
+    var date = has('date') ? e.date : origDate;
+    if (!date) delete e.fin;
+    else if (has('fin') && e.fin === origFin) delete e.fin;
+  }
+  if (Object.keys(e).length) state.doneEdits[k] = e; else delete state.doneEdits[k];
+}
+function doneDirtyCount_() { return Object.keys(state.doneEdits || {}).length; }
+/* 1ON1日・1ON1済み・辞退の欄（リストとカレンダーの日の表で共通） */
+function doneDateCell_(x) {
+  var f = doneEff_(x);
+  if (f.declined) return '<span class="text-xs text-slate-400">辞退' + (x.one && x.one.declined && !f.edited ? '（' + escHtml(mdDisplay(x.one.declined)) + '）' : '（保存すると辞退になります）') + '</span>';
+  var isHire = x.hire && x.hire.type === '採用';
+  var changed = f.edited && f.date !== ((x.one && x.one.date) || '');
+  return (isHire || f.date)
+    ? '<input type="date" class="done-one-date border rounded px-1 py-0.5 text-xs' + (changed ? ' border-2 border-amber-400' : '') + '" data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '" value="' + escAttr(f.date) + '">'
+      + (changed ? ' <span class="text-[11px] text-amber-700">' + (f.date ? '→ ' + escHtml(mdDisplay(f.date)) : '1ON1日を消します') + '</span>' : '')
+    : '<span class="text-[11px] text-slate-300">（LINE締結になると入れられます）</span>';
+}
+function doneFinCell_(x) {
+  var f = doneEff_(x);
+  if (f.declined) return '<span class="text-xs text-slate-300">―</span>';
+  var savedFin = !!(x.one && x.one.doneDay);
+  return '<input type="checkbox" class="done-one-fin" data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"'
+    + (f.fin ? ' checked' : '') + (f.date ? '' : ' disabled') + '>'
+    // 1ON1済みの横の日付は、チェックした日ではなく1ON1をした日（1ON1日）を出す（2026-11-12）
+    + (f.fin && savedFin && x.one.date ? ' <span class="text-[11px] text-slate-500">' + escHtml(mdDisplay(x.one.date)) + '</span>' : '');
+}
+function doneDeclineCell_(x) {
+  var f = doneEff_(x);
+  var attrs = ' data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"';
+  if (f.declined) return '<button type="button" class="done-decline-undo text-xs border rounded px-2 py-1 hover:bg-white whitespace-nowrap"' + attrs + '>↩ 辞退を取り消す</button>';
+  if (x.yesNo && x.yesNo.type === 'YES' && !f.fin) return '<button type="button" class="done-decline cbtn c-cancel"' + attrs + '>辞退にする</button>';
+  return '<span class="text-xs text-slate-300">―</span>';
+}
+function doneRowCls_(x) {
+  var f = doneEff_(x);
+  if (f.edited) return ' bg-yellow-50';
+  return f.declined ? ' one-declined-row' : (f.fin ? ' one-done-row' : '');
+}
+function doneNameHtml_(x) {
+  return escHtml(x.名前 || x.id) + (doneEff_(x).edited ? ' <span class="text-[11px] text-amber-700 font-bold">未保存</span>' : '')
+    + (x.lineName ? '<div class="mt-0.5"><span class="line-tag" style="cursor:default">LINE：' + escHtml(x.lineName) + '</span></div>' : '');
+}
+/* 「まとめて保存」ボタンと件数 */
+function renderDoneSaveBar_() {
+  var n = doneDirtyCount_();
+  document.getElementById('doneSaveCount').textContent = n ? '未保存の変更 ' + n + '件' : '変更なし';
+  var save = document.getElementById('doneSaveBtn'), reset = document.getElementById('doneResetBtn');
+  save.disabled = !n; reset.disabled = !n;
+  save.classList.toggle('opacity-40', !n); reset.classList.toggle('opacity-40', !n);
+  save.textContent = n ? 'まとめて保存（' + n + '件）' : 'まとめて保存';
+}
+function doneResetEdits() {
+  if (!doneDirtyCount_()) return;
+  state.doneEdits = {};
+  renderDone();
+}
+/* まとめて保存：人ごとに「辞退（または辞退の取り消し）→ 1ON1日 → 1ON1済み」の順 */
+function doneSaveAll() {
+  var ops = [];
+  Object.keys(state.doneEdits).forEach(function (k) {
+    var i = k.indexOf('|'), no = k.slice(0, i), id = k.slice(i + 1);
+    var x = doneFind_(no, id);
+    if (!x) return;
+    var e = state.doneEdits[k], f = doneEff_(x), label = (x.名前 || x.id || 'NO:' + no);
+    var has = function (p) { return Object.prototype.hasOwnProperty.call(e, p); };
+    if (has('decline')) {
+      // 1ON1済みを外してから辞退にした場合は、先に1ON1済みを外す
+      if (e.decline && x.one && x.one.doneDay) ops.push({ fn: 'setOneOnOneDone', args: [no, id, false], label: label + '（1ON1済みを外す）' });
+      ops.push({ fn: 'setOneOnOneDecline', args: [no, id, e.decline], label: label + (e.decline ? '（辞退）' : '（辞退の取り消し）') });
+      if (e.decline) return;
+      if (f.date) ops.push({ fn: 'setOneOnOne', args: [no, id, f.date], label: label + '（1ON1日）' });
+      if (f.date && f.fin) ops.push({ fn: 'setOneOnOneDone', args: [no, id, true], label: label + '（1ON1済み）' });
+      return;
+    }
+    if (has('date')) ops.push({ fn: 'setOneOnOne', args: [no, id, e.date], label: label + '（1ON1日）' });
+    if (has('fin') && f.date) ops.push({ fn: 'setOneOnOneDone', args: [no, id, e.fin], label: label + '（1ON1済み）' });
+  });
+  if (!ops.length) return;
+  showOverlay(true);
+  call('saveCalendarBulk', state.token, ops.map(function (x) { return { fn: x.fn, args: x.args }; })).then(function (res) {
+    var fails = ((res && res.results) || []).map(function (r, i) { return r.ok ? null : ops[i].label + '：' + r.message; }).filter(Boolean);
+    state.doneEdits = {};
+    return Promise.all([loadDone(false), refreshUndo()]).then(function () {
+      if (fails.length) alert('保存できなかったものがあります：\n' + fails.join('\n'));
+    });
+  }).catch(function (err) {
+    alert('保存に失敗しました：' + errMsg(err));
+  }).then(function () { showOverlay(false); });
+}
+/* 表示の切りかえ（リスト／カレンダー）。最後に見た方を覚えておく */
+state.doneView = 'list';
+try { if (localStorage.getItem('cmp_doneView') === 'cal') state.doneView = 'cal'; } catch (e) {}
+state.doneYm = null;      // {y, m}（カレンダーの月）
+state.doneCalDay = '';    // 選んだ日 'yyyy-mm-dd'
+function setDoneView(v) {
+  state.doneView = v === 'cal' ? 'cal' : 'list';
+  try { localStorage.setItem('cmp_doneView', state.doneView); } catch (e) {}
+  renderDone();
+}
+function doneMonthMove(d) {
+  var ym = state.doneYm || { y: new Date().getFullYear(), m: new Date().getMonth() + 1 };
+  var m = ym.m + d, y = ym.y;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  state.doneYm = { y: y, m: m };
+  state.doneCalDay = '';
+  renderDone();
+}
+function doneWordHit_(x, word) {
+  return !word || (String(x.名前) + ' ' + String(x.id) + ' ' + String(x.担当者)).toLowerCase().indexOf(word) >= 0;
+}
+/* カレンダー表示：1ON1日がその月の方をマスに出す。日を押すとその日の方を下に出して、1ON1日の変更・1ON1済み・辞退ができる */
+function renderDoneCal_() {
+  if (!state.doneYm) state.doneYm = { y: new Date().getFullYear(), m: new Date().getMonth() + 1 };
+  var y = state.doneYm.y, m = state.doneYm.m;
+  document.getElementById('doneMonthLabel').textContent = y + '年' + m + '月';
+  var word = (document.getElementById('doneWord').value || '').trim().toLowerCase();
+  var all = (state.done || []).filter(function (x) { return doneWordHit_(x, word); });
+  var ym = y + '-' + pad2c_(m);
+  var byDay = {};
+  all.forEach(function (x) {
+    var d = x.one && x.one.date;
+    if (d && d.indexOf(ym) === 0) (byDay[d] = byDay[d] || []).push(x);
+  });
+  var waitN = all.filter(function (x) { return doneState_(x) === 'wait'; }).length;
+  document.getElementById('doneWaitNote').innerHTML = waitN
+    ? '<span class="text-amber-700 font-bold">1ON1日がまだの方（LINE締結済み）：' + waitN + '人 → </span><button type="button" onclick="doneShowWait_()" class="text-amber-700 font-bold underline">リストで入れる</button>'
+    : '<span class="text-slate-400">1ON1日がまだの方はいません</span>';
+  var monthCount = Object.keys(byDay).reduce(function (s, k) { return s + byDay[k].length; }, 0);
+  document.getElementById('doneCount').textContent = 'この月の1ON1 ' + monthCount + '件';
+  var cells = ['日', '月', '火', '水', '木', '金', '土'].map(function (w) { return '<div class="text-center text-xs text-slate-400 py-1">' + w + '</div>'; });
+  var start = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+  for (var i = 0; i < start; i++) cells.push('<div></div>');
+  for (var d = 1; d <= days; d++) {
+    var ymd = ym + '-' + pad2c_(d);
+    var list = byDay[ymd] || [];
+    var chips = list.map(function (x) {
+      var fin = !!(x.one && x.one.doneDay);
+      return '<span class="one-chip ' + (fin ? 'fin' : 'bk') + '" title="' + escAttr((x.名前 || x.id) + (x.lineName ? '（LINE：' + x.lineName + '）' : '')) + '">' + (fin ? '✓ ' : '') + escHtml(x.名前 || x.id) + '</span>';
+    }).join('');
+    cells.push('<div data-ymd="' + ymd + '" class="done-cal-cell cursor-pointer border rounded-lg p-1.5 min-h-[92px] hover:bg-slate-50 overflow-hidden'
+      + (list.length ? ' bg-purple-50 border-purple-200' : '') + (state.doneCalDay === ymd ? ' ring-2 ring-purple-500' : '') + '">'
+      + '<div class="font-bold text-slate-600">' + d + '</div>' + chips + '</div>');
+  }
+  document.getElementById('doneCalGrid').innerHTML = cells.join('');
+  var panel = document.getElementById('doneCalDay');
+  if (!state.doneCalDay) { panel.classList.add('hidden'); return; }
+  panel.classList.remove('hidden');
+  var dl = byDay[state.doneCalDay] || [];
+  var p = state.doneCalDay.split('-');
+  panel.innerHTML = '<h4 class="font-bold text-lg mb-2">' + Number(p[1]) + '月' + Number(p[2]) + '日の1ON1 <span class="text-xs text-slate-400 font-normal">（変えたら最後に上の「まとめて保存」を押してください）</span></h4>'
+    + (dl.length ? '<div class="overflow-x-auto"><table class="w-full" style="font-size:15px"><thead class="bg-slate-50 text-slate-500 text-xs"><tr>'
+      + '<th class="text-left px-2 py-1.5">名前</th><th class="text-left px-2 py-1.5">運用者</th><th class="text-left px-2 py-1.5">1ON1日（変更）</th>'
+      + '<th class="text-center px-2 py-1.5">1ON1済み</th><th class="text-center px-2 py-1.5">辞退</th></tr></thead><tbody>'
+      + dl.map(function (x) {
+        return '<tr class="border-t' + doneRowCls_(x) + '">'
+          + '<td class="px-2 py-2"><b>' + doneNameHtml_(x) + '</b>' + (x.名前 && x.id ? '<div class="text-xs text-slate-400">アカウント：' + escHtml(x.id) + '</div>' : '') + '</td>'
+          + '<td class="px-2 py-2 text-xs">' + escHtml(x.担当者 || '') + '</td>'
+          + '<td class="px-2 py-2">' + doneDateCell_(x) + '</td>'
+          + '<td class="px-2 py-2 text-center whitespace-nowrap">' + doneFinCell_(x) + '</td>'
+          + '<td class="px-2 py-2 text-center">' + doneDeclineCell_(x) + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+      : '<p class="text-sm text-slate-400">この日に1ON1の方はいません。</p>');
+}
+function doneShowWait_() {
+  var r = document.querySelector('input[name="doneFilter"][value="wait"]');
+  if (r) r.checked = true;
+  setDoneView('list');
+}
+document.getElementById('doneCalGrid').addEventListener('click', function (e) {
+  var cell = e.target.closest ? e.target.closest('.done-cal-cell') : null;
+  if (!cell) return;
+  state.doneCalDay = cell.getAttribute('data-ymd');
+  renderDoneCal_();
+});
+function renderDone() {
+  renderTodayOne_();   // 今日の1ON1の枠（1ON1管理の上・未対応リスト）も同じ中身で描き直す
+  var isCal = state.doneView === 'cal';
+  document.getElementById('doneViewList').classList.toggle('on', !isCal);
+  document.getElementById('doneViewCal').classList.toggle('on', isCal);
+  document.getElementById('doneMonthNav').classList.toggle('hidden', !isCal);
+  document.getElementById('doneMonthNav').classList.toggle('inline-flex', isCal);
+  document.getElementById('doneFilterBox').classList.toggle('hidden', isCal);
+  document.getElementById('doneCalWrap').classList.toggle('hidden', !isCal);
+  document.getElementById('doneListWrap').classList.toggle('hidden', isCal);
+  renderDoneSaveBar_();
+  if (isCal) { renderDoneCal_(); return; }
+  var f = (document.querySelector('input[name="doneFilter"]:checked') || {}).value || 'all';
+  var word = (document.getElementById('doneWord').value || '').trim().toLowerCase();
+  // 月別（2026-11-12）：面談日（なければ面談済みにした日）か1ON1日の月でしぼる
+  var basis = document.getElementById('doneMonthBasis').value;
+  var monthOf = function (x) {
+    var d = basis === 'one' ? ((x.one && x.one.date) || '') : (x.面談日 || x.doneDay || '');
+    return d ? String(d).slice(0, 7) : '';
+  };
+  var mSel = document.getElementById('doneMonth');
+  var curM = mSel.value;
+  var months = {};
+  (state.done || []).forEach(function (x) { var m = monthOf(x); if (m) months[m] = true; });
+  var mList = Object.keys(months).sort().reverse();
+  if (curM && mList.indexOf(curM) < 0) mList.unshift(curM);
+  mSel.innerHTML = '<option value="">すべて</option>' + mList.map(function (m) {
+    var p = m.split('-');
+    return '<option value="' + m + '"' + (m === curM ? ' selected' : '') + '>' + p[0] + '年' + Number(p[1]) + '月</option>';
+  }).join('');
+  var rows = (state.done || []).filter(function (x) {
+    if (f !== 'all' && doneState_(x) !== f) return false;
+    if (!doneWordHit_(x, word)) return false;
+    if (curM && monthOf(x) !== curM) return false;
+    return true;
+  }).sort(function (a, b) {   // 面談日が新しい順（2026-11-12：操作した日ではなく面談した日で）
+    var ka = a.面談日 || a.doneDay || '', kb = b.面談日 || b.doneDay || '';
+    return ka < kb ? 1 : ka > kb ? -1 : b.no - a.no;
+  });
+  document.getElementById('doneCount').textContent = rows.length + '件' + (rows.length !== (state.done || []).length ? '（全' + state.done.length + '件）' : '');
+  document.getElementById('doneBody').innerHTML = rows.map(function (x) {
+    var yn = x.yesNo
+      ? '<span class="text-xs px-1.5 py-0.5 rounded ' + (x.yesNo.type === 'YES' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700') + '">' + escHtml(x.yesNo.type) + '</span>'
+      : '<span class="text-xs text-slate-300">未</span>';
+    var hire = x.hire
+      ? '<span class="text-xs px-1.5 py-0.5 rounded ' + (x.hire.type === '採用' ? 'bg-violet-100 text-violet-700' : 'bg-gray-100 text-gray-600') + '">' + (x.hire.type === '採用' ? 'LINE締結' : escHtml(x.hire.type)) + '</span>'
+      : '<span class="text-xs text-slate-300">―</span>';
+    var dateCell = doneDateCell_(x);
+    var finCell = doneFinCell_(x);
+    // 面談日（2026-11-12：面談済みにした操作日ではなく、面談した日＝R列の面談日を出す。無いときだけ操作日）
+    var doneDay = x.面談日 ? escHtml(mdDisplay(x.面談日))
+      : (x.doneDay ? escHtml(mdDisplay(x.doneDay)) + ' <span class="text-[11px] text-slate-400">（面談日なし・操作日）</span>' : '<span class="text-[11px] text-slate-300">―</span>');
+    return '<tr class="border-t' + doneRowCls_(x) + '">'
+      + '<td class="px-3 py-2">' + escHtml(x.no) + '</td>'
+      + '<td class="px-3 py-2">' + doneNameHtml_(x) + '</td>'
+      + '<td class="px-3 py-2">' + escHtml(x.id) + '</td>'
+      + '<td class="px-3 py-2">' + escHtml(x.担当者) + '</td>'
+      + '<td class="px-3 py-2">' + doneDay + '</td>'
+      + '<td class="px-3 py-2 text-center">' + yn + '</td>'
+      + '<td class="px-3 py-2 text-center">' + hire + '</td>'
+      + '<td class="px-3 py-2">' + dateCell + '</td>'
+      + '<td class="px-3 py-2 text-center whitespace-nowrap">' + finCell + '</td>'
+      + '<td class="px-3 py-2 text-center">' + doneDeclineCell_(x) + '</td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="10" class="px-3 py-4 text-sm text-slate-400">該当する方はいません。</td></tr>';
+}
+function doneSave_(fn, args) {
+  showOverlay(true);
+  return call.apply(null, [fn, state.token].concat(args)).then(function () {
+    return Promise.all([loadDone(false), refreshUndo()]);
+  }).catch(function (err) {
+    renderDone();
+    alert('保存に失敗しました：' + errMsg(err));
+  }).then(function () { showOverlay(false); });
+}
+function doneClick_(e) {
+  var b = e.target.closest ? e.target.closest('.done-decline, .done-decline-undo') : null;
+  if (!b) return;
+  var x = doneFind_(b.getAttribute('data-no'), b.getAttribute('data-id') || '');
+  if (!x) return;
+  setDoneEdit_(x, { decline: b.classList.contains('done-decline') });
+  renderDone();
+}
+document.getElementById('doneBody').addEventListener('click', doneClick_);
+document.getElementById('doneCalDay').addEventListener('click', doneClick_);
+document.getElementById('doneCalDay').addEventListener('change', function (e) { doneChange_(e); });
+document.getElementById('doneBody').addEventListener('change', function (e) { doneChange_(e); });
+function doneChange_(e) {
+  var el = e.target;
+  var no = el.getAttribute('data-no');
+  if (!no) return;
+  var id = el.getAttribute('data-id') || '';
+  var x = doneFind_(no, id);
+  if (!x) return;
+  if (el.classList.contains('done-one-date')) setDoneEdit_(x, { date: el.value || '' });
+  else if (el.classList.contains('done-one-fin')) setDoneEdit_(x, { fin: el.checked });
+  else return;
+  renderDone();
+}
+
+/* ============================================================
+ *  今日の1ON1（2026-11-13）
+ *   1ON1日が今日の方を、1ON1管理の一番上と、未対応リスト（今日の面談の下）に別枠で出す。
+ *   中身は1ON1管理と同じ state.done / state.doneEdits を使い、保存も1ON1管理の「まとめて保存」（doneSaveAll）と同じ。
+ * ============================================================ */
+function canOneOnOne_() {
+  return !!state.user && (state.user.役割 === '採用者' || state.user.役割 === '統括');
+}
+/* 未対応リストを開いたときに、1ON1の一覧を（画面を止めずに）読む */
+function loadDoneQuiet_() {
+  if (!state.token || !canOneOnOne_()) return Promise.resolve();
+  return call('getDoneList', state.token, { fresh: false }).then(function (res) {
+    state.done = (res && res.items) || [];
+    renderDone();
+  }).catch(function () {});
+}
+function todayOneList_() {
+  var day = todayYmdJs_();
+  return (state.done || []).filter(function (x) {
+    var o = x.one || {};
+    if (o.declined) return false;
+    return o.date === day || doneEff_(x).date === day;
+  });
+}
+function todayOneHtml_(list) {
+  var day = todayYmdJs_(), p = day.split('-');
+  var finN = list.filter(function (x) { return doneEff_(x).fin; }).length;
+  var n = doneDirtyCount_();
+  var rows = list.map(function (x) {
+    var f = doneEff_(x);
+    var moved = f.date !== day;   // 日程変更中（保存前）
+    var attrs = ' data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"';
+    var btn = moved
+      ? '<span class="text-xs text-slate-400">（日程変更のときは選べません）</span>'
+      : '<button type="button" class="tbtn b-fin today-one-fin' + (f.fin ? ' on' : '') + '"' + attrs + '><span class="mk">' + (f.fin ? '✓' : '') + '</span>1ON1済み</button>';
+    var move = (f.fin && !moved)
+      ? '<span class="text-xs text-slate-300">（1ON1済みのときは変えられません）</span>'
+      : '<input type="date" class="today-one-date border rounded px-2 py-1 text-xs' + (moved ? ' border-2 border-amber-400' : '') + '"' + attrs + ' value="' + escAttr(moved ? f.date : '') + '">'
+        + (moved ? ' <span class="text-[11px] text-amber-700">→ ' + escHtml(mdDisplay(f.date)) + ' に変更</span>' : '');
+    return '<tr class="border-t' + (f.edited ? ' today-dirty' : (f.fin ? ' one-done-row' : '')) + '">'
+      + '<td class="px-4 py-2"><div class="font-bold text-base">' + escHtml(x.名前 || x.id || ('NO:' + x.no))
+        + (f.edited ? ' <span class="text-[11px] text-amber-700">未保存</span>' : '') + '</div>'
+        + (x.lineName ? '<div class="mt-0.5"><span class="line-tag" style="cursor:default">LINE：' + escHtml(x.lineName) + '</span></div>' : '')
+        + (x.名前 && x.id ? '<div class="text-xs text-slate-400">アカウント：' + escHtml(x.id) + '</div>' : '') + '</td>'
+      + '<td class="px-2 py-2 text-xs">' + escHtml(x.担当者 || '') + '</td>'
+      + '<td class="px-2 py-2 text-xs">' + escHtml(mdDisplay(x.面談日 || x.doneDay)) + '</td>'
+      + '<td class="px-2 py-2">' + btn + '</td>'
+      + '<td class="px-2 py-2">' + move + '</td></tr>';
+  }).join('');
+  return '<div class="px-4 py-3 border-b flex flex-wrap items-center gap-3">'
+    + '<h3 class="font-bold">今日の1ON1 <span class="text-sm font-normal text-slate-500">' + Number(p[1]) + '/' + Number(p[2]) + '</span></h3>'
+    + '<span class="text-xs rounded bg-slate-100 px-2 py-0.5">全 <b>' + list.length + '</b> 件</span>'
+    + '<span class="text-xs rounded bg-orange-50 text-orange-700 px-2 py-0.5">済み <b>' + finN + '</b></span>'
+    + '<div class="ml-auto flex items-center gap-2">'
+      + '<span class="text-xs text-slate-400">' + (n ? '未保存の変更 ' + n + '件' : '変更なし') + '</span>'
+      + '<button type="button" onclick="doneResetEdits()" class="text-xs border rounded px-3 py-1.5 hover:bg-slate-50' + (n ? '' : ' opacity-40') + '"' + (n ? '' : ' disabled') + '>変更を取り消す</button>'
+      + '<button type="button" onclick="doneSaveAll()" class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5' + (n ? '' : ' opacity-40') + '"' + (n ? '' : ' disabled') + '>' + (n ? 'まとめて保存（' + n + '件）' : 'まとめて保存') + '</button>'
+    + '</div></div>'
+    + '<p class="text-[11px] text-slate-400 px-4 pt-2">1ON1日が今日の方です。1ON1をしたら「1ON1済み」を、日にちが変わった方は📅で新しい日を選んで、最後に「まとめて保存」を押してください（1ON1管理・面談カレンダー・数字管理にも反映されます）。</p>'
+    + '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500 text-xs"><tr>'
+    + '<th class="text-left px-4 py-2">名前</th><th class="text-left px-2 py-2">運用者（担当者）</th><th class="text-left px-2 py-2">面談日</th>'
+    + '<th class="text-left px-2 py-2">1ON1</th><th class="text-left px-2 py-2">1ON1日の変更</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function renderTodayOne_() {
+  var list = canOneOnOne_() ? todayOneList_() : [];
+  var html = list.length ? todayOneHtml_(list) : '';
+  ['todayOneWrap', 'doneTodayWrap'].forEach(function (id) {
+    var w = document.getElementById(id);
+    if (!w) return;
+    w.innerHTML = html;
+    w.classList.toggle('hidden', !list.length);
+  });
+}
+['todayOneWrap', 'doneTodayWrap'].forEach(function (id) {
+  var w = document.getElementById(id);
+  w.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.today-one-fin') : null;
+    if (!b) return;
+    var x = doneFind_(b.getAttribute('data-no'), b.getAttribute('data-id') || '');
+    if (!x) return;
+    setDoneEdit_(x, { fin: !doneEff_(x).fin });
+    renderDone();
+  });
+  w.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el.classList.contains('today-one-date')) return;
+    var x = doneFind_(el.getAttribute('data-no'), el.getAttribute('data-id') || '');
+    if (!x) return;
+    var day = todayYmdJs_(), v = el.value || day;
+    setDoneEdit_(x, v === day ? { date: day } : { date: v, fin: false });
+    renderDone();
+  });
+});
+
+/* ============================================================
+ *  まとめて検索（2026-11-13）
+ *   アカウント名（ID）や名前を何人分か貼り付けて、未対応リスト／顧客一覧にその方たちだけを一度に出す。
+ *   照合はサーバー（getCustomers の query.multi）で、大文字小文字・空白を無視した完全一致。
+ * ============================================================ */
+state.mineMulti = [];
+state.listMulti = [];
+function multiKeyJs_(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s\u3000]+/g, ''); }
+/* 貼り付けた文字から探す名前の一覧を作る。新規登録の形（名前：／ID：）で貼ってもOK（年代・地域などの行は使わない） */
+function parseMultiTokens_(text) {
+  var out = [], seen = {};
+  String(text || '').split(/[\r\n,，、\t]+/).forEach(function (line) {
+    var s = line.trim();
+    if (!s) return;
+    var m = s.match(/^(ID|ＩＤ|id|アカウント名?|名前)\s*[：:]\s*(.*)$/);
+    if (m) s = m[2].trim();
+    else if (/^(年代|年齢|地域|案件名|媒体|備考|応募金額)\s*[：:]/.test(s)) return;
+    var k = multiKeyJs_(s);
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    out.push(s);
+  });
+  return out;
+}
+function multiChips_(arr, cls) {
+  return arr.map(function (t) { return '<span class="inline-block rounded px-1.5 font-mono text-xs mr-1 ' + cls + '">' + escHtml(t) + '</span>'; }).join('');
+}
+/* 結果の案内：何件見つかったか・見つからない名前・対象外の名前 */
+function multiResultHtml_(tokens, res, outsideLabel) {
+  var mm = (res && res.multi) || { notFound: [], outside: [] };
+  var nf = {}, os = {};
+  (mm.notFound || []).forEach(function (k) { nf[k] = true; });
+  (mm.outside || []).forEach(function (k) { os[k] = true; });
+  var notFound = tokens.filter(function (t) { return nf[multiKeyJs_(t)]; });
+  var outside = tokens.filter(function (t) { return os[multiKeyJs_(t)]; });
+  var found = tokens.length - notFound.length - outside.length;
+  return '<span class="font-bold ' + (found === tokens.length ? 'text-green-700' : 'text-slate-700') + '">' + tokens.length + '件中 ' + found + '件 見つかりました</span>'
+    + (notFound.length ? ' <span class="text-red-600 font-bold ml-2">見つからない：</span>' + multiChips_(notFound, 'bg-red-50 text-red-700') : '')
+    + (outside.length ? ' <span class="text-amber-700 font-bold ml-2">' + outsideLabel + '：</span>' + multiChips_(outside, 'bg-amber-50 text-amber-800') : '');
+}
+function mineMultiSearch() {
+  var tokens = parseMultiTokens_(document.getElementById('mineMultiBox').value);
+  var msg = document.getElementById('mineMultiMsg');
+  if (!tokens.length) { msg.innerHTML = '<span class="text-red-600">アカウント名を入れてください。</span>'; return; }
+  var n = Object.keys(state.mineDirty || {}).length;
+  if (n && !confirm('保存していない変更があります（' + n + '件）。保存せずに検索しますか？')) return;
+  state.mineMulti = tokens;
+  msg.textContent = '検索中…';
+  loadMine(false);
+}
+function mineMultiClear() {
+  var n = Object.keys(state.mineDirty || {}).length;
+  if (n && !confirm('保存していない変更があります（' + n + '件）。保存せずに元の表示にもどしますか？')) return;
+  document.getElementById('mineMultiBox').value = '';
+  document.getElementById('mineMultiMsg').textContent = '';
+  var had = state.mineMulti.length;
+  state.mineMulti = [];
+  if (had) loadMine(false);
+}
+function listMultiSearch() {
+  var tokens = parseMultiTokens_(document.getElementById('listMultiBox').value);
+  var msg = document.getElementById('listMultiMsg');
+  if (!tokens.length) { msg.innerHTML = '<span class="text-red-600">アカウント名を入れてください。</span>'; return; }
+  var n = Object.keys(state.listDirty || {}).length;
+  if (n && !confirm('保存していない変更があります（' + n + '件）。保存せずに検索しますか？')) return;
+  state.listMulti = tokens;
+  msg.textContent = '検索中…';
+  loadCustomers(false);
+}
+function listMultiClear() {
+  var n = Object.keys(state.listDirty || {}).length;
+  if (n && !confirm('保存していない変更があります（' + n + '件）。保存せずに元の表示にもどしますか？')) return;
+  document.getElementById('listMultiBox').value = '';
+  document.getElementById('listMultiMsg').textContent = '';
+  var had = state.listMulti.length;
+  state.listMulti = [];
+  if (had) loadCustomers(false);
+}
 
 /* ============================================================
  *  年代・地域の表記ゆれ統一（サーバー側 normalizeAge_/normalizeRegion_ と同じルール）
