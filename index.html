@@ -53,6 +53,8 @@
   .one-chip.bk { background:#EDE9FE; color:#6D28D9; }
   .one-chip.fin { background:#FFEDD5; color:#C2410C; }
   .one-declined-row td { background:#F1F5F9; color:#94A3B8; }
+  .one-canceled-row td { background:#FFF1F2; color:#9F1239; }
+  .one-chip.cx { background:#FFE4E6; color:#9F1239; text-decoration:line-through; }
   .line-tag { display:inline-flex; align-items:center; gap:.25rem; padding:.1rem .55rem; border-radius:9999px; font-size:.75rem; font-weight:700;
               background:#DCFCE7; color:#15803D; border:1px solid #86EFAC; cursor:pointer; }
   .line-add { font-size:.72rem; color:#16A34A; border:1px dashed #86EFAC; border-radius:9999px; padding:.05rem .55rem; background:#fff; cursor:pointer; }
@@ -153,7 +155,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 class="font-bold text-sm">まとめ入力</h3>
           <span class="text-xs text-slate-500">
-            担当者：<span id="batchOwner" class="font-medium text-slate-700"></span>（固定）　／　応募日：今日で固定　／　NO：自動採番
+            担当者：<span id="batchOwner" class="font-medium text-slate-700"></span>　／　応募日：今日で固定　／　NO：自動採番
           </span>
         </div>
         <div class="flex flex-wrap items-end gap-3 mb-2">
@@ -297,7 +299,7 @@
           </table>
         </div>
       </div>
-      <p class="text-[11px] text-slate-400">自分が担当した顧客の行は、ステータス・面談予定日を直接直せます（LINE追加はステータスの「公式ライン追加」で記録します）。複数行まとめて直してから「まとめて保存」を押してください。名前・ID・年代・地域・案件名・運用アカウント・面談担当など他の項目は、右端の「編集」から直せます（面談担当は誰の顧客でも変えられます）。間違えたときは、右上の「元に戻す」で直前の操作を1件ずつ取り消せます。</p>
+      <p class="text-[11px] text-slate-400">自分が担当した顧客の行は、ステータス・面談予定日を直接直せます（LINE追加はステータスの「公式ライン追加」で記録します）。複数行まとめて直してから「まとめて保存」を押してください。名前・ID・年代・地域・案件名・運用アカウント・応募日・面談担当など他の項目は、右端の「編集」から直せます（先月の分を今日登録したときは、応募日を先月の日に直すと応募数がその月に入ります）（面談担当は誰の顧客でも変えられます）。間違えたときは、右上の「元に戻す」で直前の操作を1件ずつ取り消せます。</p>
 
       <div id="listEditPanel" class="hidden bg-white rounded-lg shadow-sm p-4 border-2 border-blue-200">
         <div class="flex items-center justify-between mb-2">
@@ -311,6 +313,7 @@
           <label class="text-xs text-slate-500">地域<span class="block mt-1"><input data-ef="地域" class="border rounded px-2 py-1.5 text-sm w-24" placeholder="例 東京"></span></label>
           <label class="text-xs text-slate-500">案件名<span class="block mt-1"><select data-ef="案件名" class="border rounded px-2 py-1.5 text-sm"></select></span></label>
           <label class="text-xs text-slate-500">運用アカウント<span class="block mt-1"><select data-ef="運用アカウント" class="border rounded px-2 py-1.5 text-sm"></select></span></label>
+          <label class="text-xs text-slate-500">応募日<span class="block mt-1"><input data-ef="応募日" type="date" class="edit-applied border rounded px-2 py-1.5 text-sm"></span></label>
           <label class="text-xs text-slate-500">応募金額<span class="block mt-1"><input data-ef="応募金額" type="number" inputmode="numeric" class="border rounded px-2 py-1.5 text-sm w-24"></span></label>
           <label class="text-xs text-slate-500">備考<span class="block mt-1"><input data-ef="備考" class="border rounded px-2 py-1.5 text-sm w-40"></span></label>
           <label class="text-xs text-slate-500">ステータス<span class="block mt-1"><select data-ef="ステータス" class="edit-status border rounded px-2 py-1.5 text-sm"><option value="">（未設定）</option></select></span></label>
@@ -329,6 +332,13 @@
 
     <!-- ---------- 未対応リスト（自分が担当した顧客のうち、対応待ちのみ） ---------- -->
     <section id="mineView" class="tab-view hidden space-y-3">
+      <!-- 2026-12-02：安嶋は「自分の分」と「ほかのグループ（佐々木・若木）の分」をボタンで切り替え（今日の面談・今日の1ON1・下のリスト全部） -->
+      <div id="mineSideBar" class="hidden bg-white rounded-lg p-3 shadow-sm flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-500">表示：</span>
+        <button type="button" id="mineSideMe" onclick="setMineSide('me')" class="vbtn on"></button>
+        <button type="button" id="mineSideOthers" onclick="setMineSide('others')" class="vbtn"></button>
+        <span class="text-[11px] text-slate-400">押した方の「今日の面談」「今日の1ON1」「未対応リスト」が出ます。切り替えても入力中の変更は消えません（まとめて保存は両方の分をまとめて保存します）。</span>
+      </div>
       <!-- 今日の面談（2026-11-09 追加） -->
       <div id="todayWrap" class="hidden bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
         <div class="px-4 py-3 border-b flex flex-wrap items-center gap-3">
@@ -430,6 +440,7 @@
         <label class="text-sm"><input type="radio" name="doneFilter" value="wait" onchange="renderDone()"> 1ON1未予約（LINE締結済み）</label>
         <label class="text-sm"><input type="radio" name="doneFilter" value="booked" onchange="renderDone()"> 1ON1予約中</label>
         <label class="text-sm"><input type="radio" name="doneFilter" value="fin" onchange="renderDone()"> 1ON1済み</label>
+        <label class="text-sm"><input type="radio" name="doneFilter" value="canceled" onchange="renderDone()"> 1ON1キャンセル</label>
         <label class="text-sm"><input type="radio" name="doneFilter" value="declined" onchange="renderDone()"> 辞退</label>
         <span class="inline-flex items-center gap-1 text-sm ml-2">月：
           <select id="doneMonth" class="border rounded px-2 py-1 text-sm" onchange="renderDone()"><option value="">すべて</option></select>
@@ -577,7 +588,7 @@
         <div class="bg-white rounded-lg shadow-sm p-4">
           <h3 class="font-bold text-lg mb-4">グループごと</h3>
           <div id="ovGroups" class="space-y-3"></div>
-          <p class="text-sm text-slate-500 mt-3">「詳細 ▾」で人ごとの数字（運用者の面談実施数＝面談済数も）、「面談済の方 ▾」でその期間に面談済みになったクライアント名が出ます。面談予約数＝予約を入れた日（面談日が先でもその月に入れた予約）、面談実施数＝面談日（R列。空なら面談済みにした日）、LINE締結数＝LINE締結にした日、1ON1実施数＝1ON1日（1ON1済みの方。面談担当者の数字）。</p>
+          <p class="text-sm text-slate-500 mt-3">「詳細 ▾」で人ごとの数字（運用者の面談実施数＝面談済数も）、「面談済の方 ▾」でその期間に面談済みになったクライアント名が出ます。面談予約数＝予約した面談の日（予約のたび＋1・日時変更も＋1・キャンセルしても減らない）、面談実施数＝面談日（R列。空なら面談済みにした日）、LINE締結数＝LINE締結にした日、1ON1実施数＝1ON1日（1ON1済みの方。面談担当者の数字）。</p>
         </div>
       </div>
 
@@ -604,7 +615,7 @@
           LINE追加数÷応募数／アポ予定数÷LINE追加数／アポ済数÷アポ予定数／YES数÷アポ済数／採用数÷YES数／1ON1予約数÷採用数／1ON1済み数÷1ON1予約数。
           応募数は前の段階が無いので「―」です。<br>
           グループ＝面談者と、その面談者に紐づいた運用者の合計（目標は面談者の目標スプシ）。個別＝その人が担当者の顧客の数字（目標なし）。
-          LINE追加数はLINE登録日（空ならステータスが公式ライン追加・面談予約・面談済みの方を応募日で）、アポ予定数は予約を入れた日（面談予約にした日・日時変更した日。入れるたびに＋1でキャンセルしても減りません）、アポ済数は面談日（R列。空なら面談済みにした日）、1ON1予約数は1ON1日、1ON1済み数は1ON1日（1ON1済みにした方）で数えます。<br>
+          LINE追加数はLINE登録日（空ならステータスが公式ライン追加・面談予約・面談済みの方を応募日で）、アポ予定数は予約した面談の日（面談予約にしたとき・日時変更したときの面談日の月に＋1。キャンセルしても減りません）、アポ済数は面談日（R列。空なら面談済みにした日）、1ON1予約数は1ON1日、1ON1済み数は1ON1日（1ON1済みにした方）で数えます。<br>
           ギャップ＝現状−今日までの目標（マイナスは目標ペースより遅れ）。今日までの目標＝月の目標×（今日までの日数÷その月の日数）を整数に丸めた数で、現状がそれに届いていないときはギャップを赤字で表示します。
           過ぎた月は月全体の目標、四半期表示は3か月ぶんの合計で計算します。
         </p>
@@ -740,6 +751,16 @@
 
     <!-- ---------- メンバー管理（管理者だけ） ---------- -->
     <section id="membersView" class="tab-view hidden space-y-3">
+      <!-- 重複の洗い出し（2026-11-25・管理者だけ） -->
+      <div class="bg-white rounded-lg p-4 shadow-sm">
+        <h3 class="font-bold text-sm mb-1">重複の洗い出し</h3>
+        <p class="text-[11px] text-slate-500">顧客リスト全体を調べて、同じIDが2回以上ある行すべてに「重複あり」（V列）と「重複元NO」（W列）を付けます。重複でなくなった行の印は外します。書く前の中身は新しいシート「重複洗い出し前の控え_日時」に残します。V列の手書きメモとX列（次工程）は変えません。</p>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <button type="button" onclick="dupScan(false)" class="border rounded px-3 py-1.5 text-sm hover:bg-slate-50">① 件数を確認</button>
+          <button type="button" id="dupScanApplyBtn" onclick="dupScan(true)" class="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5 text-sm opacity-40" disabled>② 印を付ける</button>
+          <span id="dupScanMsg" class="text-sm"></span>
+        </div>
+      </div>
       <div class="bg-white rounded-lg p-4 shadow-sm">
         <h3 class="font-bold text-sm mb-2">メンバーを追加</h3>
         <div class="flex flex-wrap gap-3 items-end">
@@ -807,6 +828,7 @@ var state = {
   user: null,
   options: { media: [], project: [], status: [] },
   myAccounts: [],
+  extraAccounts: [],   // 2026-12-02：安嶋だけ、早藤さんのアカウント [{account, owner}]
   owners: [],
   customers: [],
   listMeta: {},
@@ -814,6 +836,7 @@ var state = {
   mine: [],
   mineMeta: {},
   mineDirty: {},
+  mineSide: 'me',   // 2026-12-02：安嶋の未対応リストの切り替え（'me'＝自分の分／'others'＝ほかのグループの分）
   listDirty: {},
   dup: [],
   dupMeta: {},
@@ -834,15 +857,39 @@ var DEFAULT_MEDIA   = 'CW';
 var PASTE_TEMPLATE  = '名前：\nID：\n年代：代\n地域：';
 var listDebounce = null, dupDebounce = null;
 function primaryAccount() { return (state.myAccounts && state.myAccounts[0]) || ''; }
+/* 運用アカウントの選択肢：自分のアカウント＋（安嶋だけ）早藤さんのアカウントを「〇〇さんのアカウント」の見出しでまとめて出す（2026-12-02）。
+ * 早藤さんのアカウントで登録・変更すると、担当者は早藤さんになる */
+function acctOptsAll_(sel, extraCur) {
+  var exList = state.extraAccounts || [];
+  var isEx = function (a) { return exList.some(function (x) { return x.account === a; }); };
+  var mine = uniq((state.myAccounts || []).concat(extraCur && !isEx(extraCur) ? [extraCur] : [])).filter(function (a) { return !isEx(a); });
+  var html = selOpts(mine, sel);
+  var byOwner = {}, order = [];
+  exList.forEach(function (x) { if (!byOwner[x.owner]) { byOwner[x.owner] = []; order.push(x.owner); } byOwner[x.owner].push(x.account); });
+  order.forEach(function (o) {
+    var g = (exList.filter(function (x) { return x.owner === o; })[0] || {}).group || '';
+    html += '<optgroup label="' + escAttr((g ? g + 'G・' : '') + o + 'さんのアカウント（担当者：' + o + '）') + '">' + selOpts(byOwner[o], sel) + '</optgroup>';
+  });
+  return html;
+}
 
 /* まとめ入力の「使用アカウント」選択（1人で複数アカウントを持つため） */
 function initAccountSelect() {
   var el = document.getElementById('batchAccount');
-  el.innerHTML = '';
-  (state.myAccounts || []).forEach(function (v) {
-    el.insertAdjacentHTML('beforeend', '<option value="' + escAttr(v) + '">' + escHtml(v) + '</option>');
-  });
+  el.innerHTML = acctOptsAll_(primaryAccount());
   el.value = primaryAccount();
+}
+/* 「担当者：〇〇」の表示。早藤さんのアカウントを選んでいるときは早藤さん（2026-12-02） */
+function extraOwnerOf_(acct) {
+  var x = (state.extraAccounts || []).filter(function (e) { return e.account === acct; })[0];
+  return x ? x.owner : '';
+}
+function refreshBatchOwner_() {
+  var el = document.getElementById('batchOwner');
+  if (!el || !state.user) return;
+  var o = extraOwnerOf_(currentAccount());
+  el.textContent = o ? o + '（このアカウントの運用者）' : state.user.表示担当者名 + '（固定）';
+  el.classList.toggle('text-purple-700', !!o);
 }
 function currentAccount() {
   var el = document.getElementById('batchAccount');
@@ -852,6 +899,7 @@ function currentAccount() {
 function onAccountChange() {
   var acct = currentAccount();
   state.batch.forEach(function (r) { if (!(r._result && r._result.ok)) r.運用アカウント = acct; });
+  refreshBatchOwner_();
   renderBatch();
 }
 
@@ -938,6 +986,7 @@ function afterBootstrap(b) {
   state.user = b.user;
   state.options = b.options;
   state.myAccounts = b.myAccounts;
+  state.extraAccounts = b.extraAccounts || [];
   state.owners = b.owners;
   state.ownerNames = b.ownerNames || b.owners || [];
   state.targetSheetId = b.targetSheetId || '';
@@ -945,7 +994,7 @@ function afterBootstrap(b) {
   document.getElementById('appView').classList.remove('hidden');
   document.getElementById('whoami').textContent =
     state.user.氏名 + '（' + state.user.チーム + ' / ' + state.user.役割 + ' / ' + state.user.権限 + '）';
-  document.getElementById('batchOwner').textContent = state.user.表示担当者名;
+  refreshBatchOwner_();
   document.getElementById('membersTabBtn').classList.toggle('hidden', String(state.user.権限 || '') !== 'admin');
   // 1ON1管理タブは面談担当者（役割＝採用者）だけ（2026-11-09：管理者でも運用者には出さない）
   document.getElementById('doneTabBtn').classList.toggle('hidden', !(state.user.役割 === '採用者' || state.user.役割 === '統括'));
@@ -1224,18 +1273,22 @@ function selOpts(list, sel) {
   }).join('');
 }
 function acctOptionsHtml(row) {
-  var list = uniq((state.myAccounts || []).concat(row.運用アカウント ? [row.運用アカウント] : []));
-  return '<option value="">（選択）</option>' + selOpts(list, row.運用アカウント);
+  return '<option value="">（選択）</option>' + acctOptsAll_(row.運用アカウント, row.運用アカウント);
 }
 
 function rowStatus(row) {
-  if (row._result && row._result.ok) return { label: '登録済 NO:' + row._result.no, cls: 'bg-green-100 text-green-700', ok: false };
+  // 登録済み：重複していたら赤、重複していなければ緑のまま（2026-11-25）
+  if (row._result && row._result.ok) return { label: '登録済 NO:' + row._result.no + (row._result.dup ? '（重複）' : ''), cls: row._result.dup ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700', ok: false };
   if (row._result && !row._result.ok) return { label: '失敗', cls: 'bg-red-100 text-red-700', ok: true };
   var miss = !String(row.名前).trim() || !String(row.ID).trim() || !row.案件名 || !row.媒体 || !row.運用アカウント;
   if (miss) return { label: '未入力', cls: 'bg-amber-100 text-amber-700', ok: false };
   if (!normalizeAgeJs_(row.年齢).ok) return { label: '年代エラー', cls: 'bg-red-100 text-red-700', ok: false };
   if (!normalizeRegionJs_(row.地域).ok) return { label: '地域エラー', cls: 'bg-red-100 text-red-700', ok: false };
-  if ((row._dupNos && row._dupNos.length) || row._batchDup) return { label: '重複（登録されます）', cls: 'bg-red-100 text-red-700', ok: true };
+  if (row._batchDup) return { label: '重複（登録されます）', cls: 'bg-red-100 text-red-700', ok: true };
+  // 2026-11-24：顧客リストとの重複を調べている間は「OK」ではなく「重複確認中…」と出す（調べ終わるまで確定ではない）
+  if (row._dupPending) return { label: '重複確認中…', cls: 'bg-slate-100 text-slate-500', ok: true };
+  if (row._dupNos && row._dupNos.length) return { label: '重複（登録されます）', cls: 'bg-red-100 text-red-700', ok: true };
+  if (row._dupErr) return { label: '重複を確認できませんでした', cls: 'bg-amber-100 text-amber-700', ok: true };
   return { label: 'OK', cls: 'bg-emerald-100 text-emerald-700', ok: true };
 }
 
@@ -1341,12 +1394,16 @@ function batchStatusCellHtml_(row) {
   var st = rowStatus(row);
   var note = '';
   if (row._result) {
-    note = '<div class="text-[11px] mt-0.5 ' + (row._result.ok ? 'text-green-600' : 'text-red-600') + '">' + escHtml(row._result.text) + '</div>';
+    note = '<div class="text-[11px] mt-0.5 ' + (row._result.ok && !row._result.dup ? 'text-green-600' : 'text-red-600') + '">' + escHtml(row._result.text) + '</div>';
   }
+  else if (st.label === '重複確認中…')
+    note = '<div class="text-[11px] mt-0.5 text-slate-400">顧客リストを確認しています。表示が変わるまでお待ちください</div>';
   else if (row._dupNos && row._dupNos.length)
     note = '<div class="text-[11px] mt-0.5 text-red-600">既存NO:' + escHtml(row._dupNos.join(',')) + '</div>';
   else if (row._batchDup)
     note = '<div class="text-[11px] mt-0.5 text-red-600">この中で重複</div>';
+  else if (st.label === '重複を確認できませんでした')
+    note = '<div class="text-[11px] mt-0.5 text-amber-700">通信の都合で確認できませんでした（登録するときにもう一度確認されます）</div>';
   return '<span class="text-xs px-1.5 py-0.5 rounded ' + st.cls + '">' + st.label + '</span>' + note;
 }
 
@@ -1414,7 +1471,19 @@ function onBatchEdit(e) {
 /* ============================================================
  *  重複チェック（入力中のIDをまとめて照合）
  * ============================================================ */
+/* 2026-11-24：調べている間は「重複確認中…」（_dupPending）。結果が返ったら OK／重複 に変える。
+   新しく調べ直したときは、古い結果が後から返ってきても使わない（dupSeq） */
+var dupSeq = 0;
+function markDupPending_() {
+  state.batch.forEach(function (r) {
+    if (r._result && r._result.ok) return;   // 登録済みの行は調べない
+    r._dupPending = !!String(r.ID || '').trim();
+    r._dupErr = false;
+  });
+}
 function scheduleDupCheck() {
+  markDupPending_();
+  refreshStatusBadges();
   clearTimeout(dupDebounce);
   dupDebounce = setTimeout(runDupCheck, 500);
 }
@@ -1422,15 +1491,27 @@ function runDupCheck() {
   if (!state.token || !state.batch.length) return;
   var ids = uniq(state.batch.map(function (r) { return r.ID; }));
   if (!ids.length) {
-    state.batch.forEach(function (r) { r._dupNos = []; });
-    renderBatch();
+    state.batch.forEach(function (r) { r._dupNos = []; r._dupPending = false; });
+    refreshStatusBadges();
     return;
   }
+  markDupPending_();
+  refreshStatusBadges();
+  var seq = ++dupSeq;
   call('checkDuplicates', state.token, ids).then(function (map) {
-    state.batch.forEach(function (r) { r._dupNos = map[String(r.ID || '').trim()] || []; });
+    if (seq !== dupSeq) return;
+    state.batch.forEach(function (r) {
+      r._dupNos = map[String(r.ID || '').trim()] || [];
+      r._dupPending = false;
+      r._dupErr = false;
+    });
     markBatchDups();
-    renderBatch();
-  }).catch(function () {});
+    refreshStatusBadges();
+  }).catch(function () {
+    if (seq !== dupSeq) return;
+    state.batch.forEach(function (r) { if (r._dupPending) { r._dupPending = false; r._dupErr = true; } });
+    refreshStatusBadges();
+  });
 }
 
 /* ============================================================
@@ -1464,7 +1545,7 @@ function submitBatch() {
       var bi = mapBack[rr.index];
       if (rr.ok) {
         state.batch[bi]._result = {
-          ok: true, no: rr.no,
+          ok: true, no: rr.no, dup: !!rr.dup,
           text: rr.dup ? '登録しました（ID重複／既存NO:' + rr.dupNos.join(',') + '）' : '登録しました'
         };
         state.batch[bi]._savedSnapshot = batchEditableSnapshot_(state.batch[bi]);
@@ -1512,7 +1593,7 @@ function loadCustomers(showLoad) {
   // まとめて検索中は、その名前だけを全チームから探す（ほかのしぼりこみは使わない。2026-11-13）
   var q = state.listMulti.length ? { multi: state.listMulti.slice() } : currentQuery();
   var opts = hasActiveFilter(q)
-    ? { mode: 'search', query: q, limit: 2000 }
+    ? { mode: 'search', query: q, limit: q.dupOnly ? 20000 : 2000 }   // 重複ありのみのときは全部（2026-11-25）
     : { mode: 'recent', limit: 300 };
   opts.fresh = !!showLoad;   // 「再読込」ボタンのときはスプシから読み直す（ふだんは数分間のキャッシュを使う）
   if (showLoad) showOverlay(true);
@@ -1686,9 +1767,27 @@ function syncHeadWidths(headId, bodyId) {
     return;
   }
   var bodyCells = firstRow.children;
-  for (var j = 0; j < headCells.length && j < bodyCells.length; j++) {
-    headCells[j].style.width = bodyCells[j].getBoundingClientRect().width + 'px';
+  // 2026-11-25：表が横にはみ出すとき、見出しの表が画面幅に縮められて列がずれていたので、
+  //   見出しの表の幅を中身の表と同じにして、横スクロールも中身に合わせて動かす
+  var headTable = headRow.closest('table'), bodyTable = bodyTbody.closest('table');
+  if (headTable && bodyTable) {
+    var bw = bodyTable.getBoundingClientRect().width;
+    headTable.style.width = bw + 'px';
+    headTable.style.minWidth = bw + 'px';
+    headTable.style.tableLayout = 'fixed';
   }
+  for (var j = 0; j < headCells.length && j < bodyCells.length; j++) {
+    var w = bodyCells[j].getBoundingClientRect().width + 'px';
+    headCells[j].style.width = w;
+    headCells[j].style.minWidth = w;
+    headCells[j].style.maxWidth = w;
+  }
+  var headWrap = headTable && headTable.parentElement, bodyScroll = bodyTable && bodyTable.parentElement;
+  if (headWrap && bodyScroll && !bodyScroll.__headSync) {
+    bodyScroll.__headSync = true;
+    bodyScroll.addEventListener('scroll', function () { headWrap.scrollLeft = bodyScroll.scrollLeft; });
+  }
+  if (headWrap && bodyScroll) headWrap.scrollLeft = bodyScroll.scrollLeft;
 }
 var headSyncResizeDebounce = null;
 window.addEventListener('resize', function () {
@@ -1718,11 +1817,13 @@ function openEditPanel(no) {
   var val = function (f, v) { panel.querySelector('[data-ef="' + f + '"]').value = v || ''; };
   val('名前', c.名前); val('ID', c.ID); val('年齢', c.年齢); val('地域', c.地域);
   val('応募金額', c.応募金額); val('備考', c.備考);
+  val('応募日', c.応募日);   // 2026-12-02：応募日を直せる（応募数はこの日の月で数える）
+  panel.querySelector('[data-ef="応募日"]').max = todayYmdJs_();
 
   var projSel = panel.querySelector('[data-ef="案件名"]');
   projSel.innerHTML = selOpts(state.options.project, c.案件名);
   var acctSel = panel.querySelector('[data-ef="運用アカウント"]');
-  acctSel.innerHTML = selOpts(uniq((state.myAccounts || []).concat(c.運用アカウント ? [c.運用アカウント] : [])), c.運用アカウント);
+  acctSel.innerHTML = acctOptsAll_(c.運用アカウント, c.運用アカウント);
   var statusSel = panel.querySelector('[data-ef="ステータス"]');
   statusSel.innerHTML = '<option value="">（未設定）</option>' + selOpts(state.options.status, c.ステータス);
   applyStatusSelectColor_(statusSel);
@@ -1822,6 +1923,12 @@ function saveEditPanel() {
   if (val('運用アカウント') !== orig.運用アカウント) patch.account = val('運用アカウント');
   if (val('応募金額') !== String(orig.応募金額 || '')) patch.amount = val('応募金額');
   if (val('備考') !== (orig.備考 || '')) patch.note = val('備考');
+  var applied = val('応募日');
+  if (applied !== (orig.応募日 || '')) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(applied)) { errBox.textContent = '応募日を選んでください。'; return; }
+    if (applied > todayYmdJs_()) { errBox.textContent = '応募日に未来の日は入れられません。'; return; }
+    patch.applied = applied;
+  }
   if (status !== (orig.ステータス || '')) patch.status = status;
   if (status === '面談予約' && md !== String(orig.面談予定日 || '')) patch.md = md;
 
@@ -1870,13 +1977,64 @@ function loadMine(showLoad) {
       '<tr><td colspan="9" class="px-3 py-4 text-red-600 text-sm">読み込みエラー：' + escHtml(errMsg(e)) + '</td></tr>';
   }).then(function () { if (showLoad) showOverlay(false); });
 }
+/* 2026-12-02：安嶋の未対応リスト「自分の分／ほかのグループの分」の切り替え */
+function mineSideOn_() { return !!(state.user && state.user.seesAll); }
+function mineSideOk_(item) {
+  if (!mineSideOn_()) return true;
+  var mine = item.mine !== false;
+  // ほかの分＝面談担当のグループ（佐々木・若木）に入る方だけ（他チームの方は出さない）
+  return state.mineSide === 'others' ? (!mine && item.inGroups !== false) : mine;
+}
+function mineSideLabels_() {
+  var me = String((state.user && state.user.表示担当者名) || '自分');
+  var others = (state.user && state.user.otherGroups && state.user.otherGroups.length) ? state.user.otherGroups.join('・') : 'ほかのグループ';
+  return { me: me + 'の分', others: others + 'の分' };
+}
+function renderMineSideBar_() {
+  var bar = document.getElementById('mineSideBar');
+  if (!mineSideOn_()) { bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  var rows = state.mine || [];
+  var nMe = rows.filter(function (c) { return c.mine !== false; }).length, nOt = rows.length - nMe;
+  var st = (state.mineMeta && state.mineMeta.sideTotals) || null;
+  // 上限（古い順に500件）で切ったときは「出ている件数／全部の件数」
+  var cnt = function (shown, total) { return (total != null && total > shown) ? shown + '件／全' + total + '件・古い順' : shown + '件'; };
+  var lb = mineSideLabels_();
+  var bMe = document.getElementById('mineSideMe'), bOt = document.getElementById('mineSideOthers');
+  bMe.textContent = lb.me + '（' + cnt(nMe, st && st.me) + '）';
+  bOt.textContent = lb.others + '（' + cnt(nOt, st && st.others) + '）';
+  bMe.classList.toggle('on', state.mineSide !== 'others');
+  bOt.classList.toggle('on', state.mineSide === 'others');
+}
+function setMineSide(side) {
+  state.mineSide = side === 'others' ? 'others' : 'me';
+  // リストは入力中の値を消さないように、作り直さずに行の表示だけ切り替える
+  applyMineSideRows_();
+  renderMineSideBar_();
+  renderToday();
+  renderTodayOne_();
+}
+function applyMineSideRows_() {
+  var rows = state.mine || [];
+  var shown = 0;
+  Array.prototype.forEach.call(document.querySelectorAll('#mineBody tr[data-no]'), function (tr) {
+    var ok = tr.getAttribute('data-side') ? (!mineSideOn_() || tr.getAttribute('data-side') === (state.mineSide === 'others' ? 'others' : 'me')) : true;
+    tr.classList.toggle('hidden', !ok);
+    if (ok) shown++;
+  });
+  var empty = document.getElementById('mineSideEmpty');
+  if (empty) empty.classList.toggle('hidden', shown > 0 || !rows.length);
+  var lb = mineSideOn_() ? '（' + mineSideLabels_()[state.mineSide === 'others' ? 'others' : 'me'] + '）' : '';
+  document.getElementById('mineCount').textContent = (state.mineMulti.length ? 'まとめて検索の結果 ' : '未対応 ') + (mineSideOn_() ? shown : rows.length) + ' 件' + lb + '（古い順）';
+  syncHeadWidths('mineHead', 'mineBody');
+}
 function renderMine() {
   var rows = state.mine || [];
   document.getElementById('mineCount').textContent = (state.mineMulti.length ? 'まとめて検索の結果 ' : '未対応 ') + rows.length + ' 件（古い順）';
   document.getElementById('mineBody').innerHTML = rows.map(function (c) {
     var showDate = c.ステータス === '面談予約';
     var showLine = c.ステータス === '公式ライン追加';
-    return '<tr class="border-t hover:bg-slate-50" data-no="' + escAttr(c.no) + '">'
+    return '<tr class="border-t hover:bg-slate-50" data-no="' + escAttr(c.no) + '" data-side="' + (c.mine === false ? 'others' : 'me') + '">'
       + td(c.no) + td(c.応募日) + '<td class="px-3 py-2">' + escHtml(c.名前 == null ? '' : String(c.名前)) + whyBadgeHtml(c.出る理由) + '</td>'
       + td(c.ID) + td(c.媒体) + td(c.案件名) + td(c.運用アカウント)
       + '<td class="px-2 py-1.5">'
@@ -1892,9 +2050,11 @@ function renderMine() {
         + '</span>'
       + '</td>'
       + '</tr>';
-  }).join('') || '<tr><td colspan="9" class="px-3 py-4 text-slate-400 text-sm">未対応の顧客はありません。</td></tr>';
+  }).join('') + (rows.length ? '<tr id="mineSideEmpty" class="hidden"><td colspan="9" class="px-3 py-4 text-slate-400 text-sm">こちらの分の未対応の顧客はありません。</td></tr>' : '')
+    || '<tr><td colspan="9" class="px-3 py-4 text-slate-400 text-sm">未対応の顧客はありません。</td></tr>';
   refreshMineBulkBtn();
-  syncHeadWidths('mineHead', 'mineBody');
+  renderMineSideBar_();
+  applyMineSideRows_();
 }
 /* 未対応リストに出ている理由の印（担当者／運用者：○○／追加） */
 function whyBadgeHtml(why) {
@@ -1906,6 +2066,32 @@ function whyBadgeHtml(why) {
 /* ============================================================
  *  メンバー管理（管理者だけ）
  * ============================================================ */
+/* 重複の洗い出し（2026-11-25）：①で件数を確認してから②で書く */
+var dupScanReady = false;
+function dupScan(apply) {
+  if (apply && !dupScanReady) return;
+  var msg = document.getElementById('dupScanMsg'), btn = document.getElementById('dupScanApplyBtn');
+  showOverlay(true);
+  call('adminScanDuplicates', state.token, !!apply).then(function (r) {
+    var t = '同じIDが2回以上：' + r.dupIds + '個（' + r.dupRows + '行）／新しく印を付ける：' + r.newly + '行／外す：' + r.cleared + '行'
+      + (r.kept ? '／手書きメモのためV列を変えない：' + r.kept + '行' : '') + '／書きかわる行：' + r.changed + '行';
+    if (apply) {
+      msg.className = 'text-sm text-green-700';
+      msg.textContent = (r.applied ? '書き込みました。' + t + '（控え：' + r.backup + '）' : '書きかえる行はありませんでした。' + t);
+      dupScanReady = false;
+      state.listStale = true;
+    } else {
+      msg.className = 'text-sm text-slate-700';
+      msg.textContent = t + '。よければ「② 印を付ける」を押してください。';
+      dupScanReady = r.changed > 0;
+    }
+    btn.disabled = !dupScanReady;
+    btn.classList.toggle('opacity-40', !dupScanReady);
+  }).catch(function (e) {
+    msg.className = 'text-sm text-red-600';
+    msg.textContent = 'エラー：' + errMsg(e);
+  }).then(function () { showOverlay(false); });
+}
 function loadMembers() {
   showOverlay(true);
   return call('adminGetMembers', state.token).then(function (res) {
@@ -2223,7 +2409,7 @@ function loadDup(showLoad) {
   document.getElementById('dupCount').textContent = '読み込み中…';
   document.getElementById('dupBody').innerHTML =
     '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400 text-sm">読み込み中…</td></tr>';
-  return call('getCustomers', state.token, { mode: 'search', query: { word: word, dupOnly: true }, limit: 500, fresh: !!showLoad }).then(function (res) {
+  return call('getCustomers', state.token, { mode: 'search', query: { word: word, dupOnly: true }, limit: 20000, fresh: !!showLoad }).then(function (res) {   // 全部出す（2026-11-25）
     state.dup = res.rows || [];
     state.dupMeta = res || {};
     renderDup();
@@ -2471,6 +2657,17 @@ var KPI_PREV = {
   '1ON1済み数': '1ON1予約数'
 };
 var KPI_NEW_METRICS = { '1ON1予約数': true, '1ON1済み数': true };
+function kpiCountRow_(label, n, note) {
+  return '<tr class="bg-amber-50/60"><td class="px-3 py-1.5 text-sm text-amber-800">　└ ' + escHtml(label) + '</td><td class="px-3 py-1.5 text-slate-300">―</td>'
+    + '<td class="px-3 py-1.5 font-bold text-amber-800">' + (n || 0) + '</td><td class="px-3 py-1.5 text-slate-300">―</td><td class="px-3 py-1.5 text-slate-300">―</td>'
+    + '<td class="px-3 py-1.5 text-[11px] text-slate-400">' + escHtml(note) + '</td></tr>';
+}
+function kpiCancelRow_(label, n, base, note) {
+  n = n || 0;
+  return '<tr class="bg-rose-50/60"><td class="px-3 py-1.5 text-sm text-rose-700">　└ ' + escHtml(label) + '</td><td class="px-3 py-1.5 text-slate-300">―</td>'
+    + '<td class="px-3 py-1.5 font-bold text-rose-700">' + n + '</td><td class="px-3 py-1.5 text-slate-300">―</td>'
+    + '<td class="px-3 py-1.5 text-rose-700 whitespace-nowrap">キャンセル率 ' + kaburiPct_(n, base || 0) + '<div class="text-[11px]">今日までの予約 ' + (base || 0) + '件中</div></td><td class="px-3 py-1.5 text-[11px] text-slate-400">' + escHtml(note) + '</td></tr>';
+}
 function renderKpi() {
   var k = state.kpi || {};
   var counts = k.counts || {};
@@ -2508,7 +2705,12 @@ function renderKpi() {
       + '<td class="px-3 py-2">' + rate + '</td>'
       + '<td class="px-3 py-2">' + (hasTarget ? escHtml(String(td2)) : '―') + '</td>'
       + '</tr>'
-      + (metric === 'アポ予定数（予約）' ? '<tr><td colspan="6" class="px-3 pb-2 text-[11px] text-slate-400">　└ 予約を入れた日で数えています（日時変更も＋1、キャンセルしても減りません。10日先の面談を追う数字）。参考：面談日がこの期間の方 ' + escHtml(String(counts['面談日が今月の数'] || 0)) + '件</td></tr>' : '');
+      + (metric === '応募数' ? '<tr class="bg-rose-50/60"><td class="px-3 py-1.5 text-sm text-rose-700">　└ かぶり数</td><td class="px-3 py-1.5 text-slate-300">―</td><td class="px-3 py-1.5 font-bold text-rose-700">' + escHtml(String(counts['かぶり数'] || 0)) + '</td><td class="px-3 py-1.5 text-slate-300">―</td><td class="px-3 py-1.5 text-rose-700">かぶり率 ' + kaburiPct_(counts['かぶり数'] || 0, counts['応募数'] || 0) + '</td><td class="px-3 py-1.5 text-[11px] text-slate-400">応募のうち、前にも同じIDの応募がある方（2回目以降）</td></tr>' : '')
+      + (metric === 'アポ予定数（予約）' ? '<tr><td colspan="6" class="px-3 pb-2 text-[11px] text-slate-400">　└ 予約した面談の日の月で数えています（日時変更も＋1、キャンセルしても減りません）。参考：今の面談日がこの期間の方 ' + escHtml(String(counts['面談日が今月の数'] || 0)) + '件</td></tr>' : '')
+      + (metric === 'アポ予定数（予約）' ? kpiCancelRow_('面談キャンセル', counts['面談キャンセル数'], counts['面談予約数（今日まで）'], '「キャンセル」ボタンでキャンセルした方（日程変更した方は入らない）÷今日までに面談日が来た予約') : '')
+      + (metric === 'アポ予定数（予約）' ? kpiCountRow_('日程変更', counts['面談日程変更数'], '同じ方の2回目以降の予約（日時変更・キャンセル後の日程変更）。今日までに新しい面談日が来た分') : '')
+      + (metric === '1ON1予約数' ? kpiCountRow_('1ON1日程変更', counts['1ON1日程変更数'], '1ON1日を別の日に変えた回数（12/3から記録）。今日までに新しい1ON1日が来た分') : '')
+      + (metric === '1ON1予約数' ? kpiCancelRow_('1ON1キャンセル', counts['1ON1キャンセル数'], counts['1ON1予約数（今日まで）'], '1ON1管理で「キャンセル」にした方 ÷今日までに1ON1日が来た予約') : '');
   }).join('');
 
   var sync = document.getElementById('kpiSyncMsg');
@@ -2544,9 +2746,36 @@ function renderKpi() {
             return '<td class="px-3 py-2 text-right"><button type="button" class="kpi-done-btn tbtn ' + btnCls + (on ? ' on' : '') + '" style="min-width:0" data-p="' + escAttr(key) + '">' + l.length + '名 ' + (on ? '▴' : '▾') + '</button></td>';
           }).join('') + '<td></td></tr>';
     };
+    var bdCountRow_ = function (label, key, ivOnly) {
+      return '<tr class="border-t bg-amber-50/60"><td class="px-3 py-2 text-sm text-amber-800">　└ ' + label + '</td>'
+        + bd.cols.map(function (p) {
+            if (ivOnly && p !== k.key) return '<td class="px-3 py-2 text-right text-slate-300">―</td>';
+            return '<td class="px-3 py-2 text-right text-amber-800">' + ((bd.counts[p] || {})[key] || 0) + '</td>';
+          }).join('')
+        + '<td class="px-3 py-2 text-right font-bold text-amber-800">' + (counts[key] || 0) + '</td></tr>';
+    };
+    var bdCancelRow_ = function (label, key, base, ivOnly) {
+      return '<tr class="border-t bg-rose-50/60"><td class="px-3 py-2 text-sm text-rose-700">　└ ' + label + '</td>'
+        + bd.cols.map(function (p) {
+            if (ivOnly && p !== k.key) return '<td class="px-3 py-2 text-right text-slate-300">―</td>';
+            var c = bd.counts[p] || {};
+            return '<td class="px-3 py-2 text-right text-rose-700 whitespace-nowrap">' + (c[key] || 0) + '<span class="text-[11px]">（' + kaburiPct_(c[key] || 0, c[base] || 0) + '）</span></td>';
+          }).join('')
+        + '<td class="px-3 py-2 text-right font-bold text-rose-700 whitespace-nowrap">' + (counts[key] || 0) + '<span class="text-[11px]">（' + kaburiPct_(counts[key] || 0, counts[base] || 0) + '）</span></td></tr>';
+    };
     document.getElementById('kpiTeamBody').innerHTML = metrics.map(function (metric) {
       var doneRow = metric === 'アポ済数（面談完了）' ? listRow('done', '面談済みの方', bd.doneLists || {}, 'bg-blue-50/40', 'b-done')
         : metric === '1ON1済み数' ? listRow('one', '1ON1済みの方', bd.oneLists || {}, 'bg-purple-50', 'b-fin')
+        // 2026-12-02：面談予約数・1ON1予約数の下に「キャンセル（率）」
+        : metric === 'アポ予定数（予約）' ? bdCancelRow_('面談キャンセル（率）', '面談キャンセル数', '面談予約数（今日まで）', false) + bdCountRow_('日程変更', '面談日程変更数', false)
+        : metric === '1ON1予約数' ? bdCancelRow_('1ON1キャンセル（率）', '1ON1キャンセル数', '1ON1予約数（今日まで）', true) + bdCountRow_('1ON1日程変更', '1ON1日程変更数', true)
+        // 2026-12-02：応募数の下に「かぶり数（かぶり率）」
+        : metric === '応募数' ? '<tr class="border-t bg-rose-50/60"><td class="px-3 py-2 text-sm text-rose-700">　└ かぶり数（率）</td>'
+            + bd.cols.map(function (p) {
+                var c = bd.counts[p] || {};
+                return '<td class="px-3 py-2 text-right text-rose-700 whitespace-nowrap">' + (c['かぶり数'] || 0) + '<span class="text-[11px]">（' + kaburiPct_(c['かぶり数'] || 0, c['応募数'] || 0) + '）</span></td>';
+              }).join('')
+            + '<td class="px-3 py-2 text-right font-bold text-rose-700 whitespace-nowrap">' + (counts['かぶり数'] || 0) + '<span class="text-[11px]">（' + kaburiPct_(counts['かぶり数'] || 0, counts['応募数'] || 0) + '）</span></td></tr>'
         : '';
       return '<tr class="border-t' + (KPI_NEW_METRICS[metric] ? ' bg-purple-50' : '') + '">'
         + '<td class="px-3 py-2">' + escHtml(metric) + '</td>'
@@ -3148,6 +3377,7 @@ function calSaveAll() {
     if (!c) return;
     var st = state.calStatusEdits[no];
     var patch = { status: st, matchId: c.id || '' };
+    if (st === CAL_CANCEL) patch.meetingCancel = true;   // 2026-12-03：面談キャンセル数に入れる
     if (st === '面談予約') patch.md = state.calMoveDate[no] || day;   // 日程変更で選んだ日
     ops.push({ fn: 'updateCustomerFields', args: [no, patch], label: (c.名前 || 'NO:' + no) + (st === CAL_CANCEL ? '（キャンセル）' : '（日程変更）') });
   });
@@ -3196,6 +3426,17 @@ function ovBehind_(c, td) { return td != null && c < Math.round(td); }
 function ovBar_(c, t, color) {
   return '<div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:' + ovPct_(c, t) + '%;background:' + color + '"></div></div>';
 }
+/* かぶり数とかぶり率（かぶり数÷応募数）。2026-12-02 */
+/* キャンセル数とキャンセル率（面談：÷面談予約数、1ON1：÷1ON1予約数）。2026-12-02 */
+function cancelTxt_(counts, key, base) {
+  var k = (counts && counts[key]) || 0, a = (counts && counts[base]) || 0;
+  return 'キャンセル ' + k + '件（今日までの予約' + a + '件中 ' + kaburiPct_(k, a) + '）';
+}
+function kaburiPct_(k, a) { return a ? (Math.round(k / a * 1000) / 10) + '%' : '―'; }
+function kaburiTxt_(counts) {
+  var k = (counts && counts['かぶり数']) || 0, a = (counts && counts['応募数']) || 0;
+  return 'かぶり ' + k + '件（' + kaburiPct_(k, a) + '）';
+}
 function renderOverview() {
   var ov = state.ov || {};
   var metrics = ov.metrics || [];
@@ -3209,7 +3450,10 @@ function renderOverview() {
       + '<div class="text-base font-bold" style="color:' + color + '">' + escHtml(m.label) + '</div>'
       + '<div class="text-5xl font-bold my-1 ' + (behind ? 'text-red-600' : 'text-slate-800') + '">' + c + '</div>'
       + '<div class="text-sm text-slate-500 mb-2">目標 ' + (t == null ? '―' : t) + (t ? '（' + ovPct_(c, t) + '%）' : '') + (behind ? ' <span class="text-red-500">遅れ</span>' : '') + '</div>'
-      + ovBar_(c, t, color) + '</div>';
+      + ovBar_(c, t, color)
+      + (m.key === '応募数' ? '<div class="text-sm font-bold text-rose-600 mt-2">' + kaburiTxt_(tot.counts) + '</div>' : '')
+      + (m.key === 'アポ予定数（予約）' ? '<div class="text-sm font-bold text-rose-600 mt-2">' + cancelTxt_(tot.counts, '面談キャンセル数', '面談予約数（今日まで）') + '</div><div class="text-sm font-bold text-amber-700">日程変更 ' + (tot.counts['面談日程変更数'] || 0) + '件</div>' : '')
+      + (m.key === '1ON1済み数' ? '<div class="text-sm font-bold text-rose-600 mt-2">' + cancelTxt_(tot.counts, '1ON1キャンセル数', '1ON1予約数（今日まで）') + '</div><div class="text-sm font-bold text-amber-700">日程変更 ' + (tot.counts['1ON1日程変更数'] || 0) + '件</div>' : '') + '</div>';
   }).join('');
 
   document.getElementById('ovGroups').innerHTML = (ov.groups || []).map(function (g) {
@@ -3223,7 +3467,10 @@ function renderOverview() {
           return '<div class="min-w-[120px]"><div class="text-sm font-bold" style="color:' + color + '">' + escHtml(m.label) + '</div>'
             + '<div class="flex items-baseline gap-1 mb-1"><span class="text-3xl font-bold ' + (behind ? 'text-red-600' : '') + '">' + c + '</span>'
             + '<span class="text-sm text-slate-400">/ ' + (t == null ? '―' : t) + '</span></div>'
-            + ovBar_(c, t, color) + '</div>';
+            + ovBar_(c, t, color)
+            + (m.key === '応募数' ? '<div class="text-xs font-bold text-rose-600 mt-1 whitespace-nowrap">' + kaburiTxt_(g.counts) + '</div>' : '')
+            + (m.key === 'アポ予定数（予約）' ? '<div class="text-xs font-bold text-rose-600 mt-1 whitespace-nowrap">' + cancelTxt_(g.counts, '面談キャンセル数', '面談予約数（今日まで）') + '</div><div class="text-xs font-bold text-amber-700 whitespace-nowrap">日程変更 ' + (g.counts['面談日程変更数'] || 0) + '件</div>' : '')
+            + (m.key === '1ON1済み数' ? '<div class="text-xs font-bold text-rose-600 mt-1 whitespace-nowrap">' + cancelTxt_(g.counts, '1ON1キャンセル数', '1ON1予約数（今日まで）') + '</div><div class="text-xs font-bold text-amber-700 whitespace-nowrap">日程変更 ' + (g.counts['1ON1日程変更数'] || 0) + '件</div>' : '') + '</div>';
         }).join('')
       + '<button type="button" class="ov-toggle ml-auto text-sm font-bold border-2 rounded-lg px-4 py-2 hover:bg-slate-50" data-g="' + escAttr(g.key) + '">' + (open ? '閉じる ▴' : '詳細 ▾') + '</button></div>';
     var detail = !open ? '' : '<div class="border-t bg-slate-50 px-5 py-3 overflow-x-auto"><table class="w-full text-base"><thead class="text-sm text-slate-500"><tr><th class="text-left py-2">人</th>'
@@ -3238,7 +3485,10 @@ function renderOverview() {
                 var strong = m.key === 'アポ済数（面談完了）';
                 var og = (p.other || {})[m.key];   // 他のグループが引き取った分（2026-11-17）
                 return '<td class="text-right px-2' + (strong ? ' font-bold' : '') + '"' + (strong ? ' style="color:' + OV_COLORS[m.key] + '"' : '') + '>' + (v == null ? '<span class="text-slate-300">―</span>' : v)
-                  + (og && v != null ? '<div class="text-[10px] font-normal text-slate-400 whitespace-nowrap">うち他G ' + og + '</div>' : '') + '</td>';
+                  + (og && v != null ? '<div class="text-[10px] font-normal text-slate-400 whitespace-nowrap">うち他G ' + og + '</div>' : '')
+                  + (m.key === '応募数' && v != null ? '<div class="text-[11px] font-normal text-rose-600 whitespace-nowrap">' + kaburiTxt_(p.counts) + '</div>' : '')
+                  + (m.key === 'アポ予定数（予約）' && v != null ? '<div class="text-[11px] font-normal text-rose-600 whitespace-nowrap">' + cancelTxt_(p.counts, '面談キャンセル数', '面談予約数（今日まで）') + '</div><div class="text-[11px] font-normal text-amber-700 whitespace-nowrap">日程変更 ' + (p.counts['面談日程変更数'] || 0) + '件</div>' : '')
+                  + (m.key === '1ON1済み数' && v != null ? '<div class="text-[11px] font-normal text-rose-600 whitespace-nowrap">' + cancelTxt_(p.counts, '1ON1キャンセル数', '1ON1予約数（今日まで）') + '</div><div class="text-[11px] font-normal text-amber-700 whitespace-nowrap">日程変更 ' + (p.counts['1ON1日程変更数'] || 0) + '件</div>' : '') + '</td>';
               }).join('')
             + '<td class="px-2">' + (names.length
                 ? '<div class="relative inline-block"><button type="button" class="ov-list text-sm border rounded-lg px-3 py-1.5 bg-white whitespace-nowrap" data-k="' + escAttr(lk) + '">面談済の方 ' + names.length + '名 ' + (state.ovListOpen[lk] ? '▴' : '▾') + '</button>'
@@ -3296,7 +3546,7 @@ function tbtnHtml_(cls, on, label, act, no) {
 }
 function renderToday() {
   var wrap = document.getElementById('todayWrap');
-  var list = state.today.list || [];
+  var list = (state.today.list || []).filter(mineSideOk_);   // 安嶋は切り替えた方の分だけ（2026-12-02）
   if (!list.length) { wrap.classList.add('hidden'); return; }
   wrap.classList.remove('hidden');
   var p = state.today.day.split('-');
@@ -3404,7 +3654,7 @@ function todaySaveAll() {
     var mv = state.todayMove[no], c = todayPerson_(no);
     if (!c || !mv) return;
     var label = c.名前 || ('NO:' + no);
-    if (mv.cancel) ops.push({ fn: 'updateCustomerFields', args: [no, { status: '辞退/ﾌﾞﾛｯｸ', matchId: c.id || '' }], label: label + '（キャンセル）' });
+    if (mv.cancel) ops.push({ fn: 'updateCustomerFields', args: [no, { status: '辞退/ﾌﾞﾛｯｸ', matchId: c.id || '', meetingCancel: true }], label: label + '（キャンセル）' });
     else if (mv.md) ops.push({ fn: 'updateCustomerFields', args: [no, { status: '面談予約', md: mv.md, matchId: c.id || '' }], label: label + '（日時変更）' });
   });
   Object.keys(state.todayLineEdits).forEach(function (no) {
@@ -3446,6 +3696,7 @@ function loadDone(fresh) {
 }
 function doneState_(x) {
   if (x.one && x.one.declined) return 'declined';
+  if (x.one && x.one.canceled) return 'canceled';   // 2026-12-02
   if (x.one && x.one.doneDay) return 'fin';
   if (x.one && x.one.date) return 'booked';
   if (x.hire && x.hire.type === '採用') return 'wait';
@@ -3464,8 +3715,11 @@ function doneEff_(x) {
   var has = function (k) { return Object.prototype.hasOwnProperty.call(e, k); };
   var declined = has('decline') ? e.decline : !!o.declined;
   var date = declined ? '' : (has('date') ? e.date : (o.date || ''));
-  var fin = (!declined && date) ? (has('fin') ? e.fin : !!o.doneDay) : false;
-  return { declined: declined, date: date, fin: fin, edited: Object.keys(e).length > 0 };
+  // 2026-12-02：キャンセル（1ON1日を別の日に変えたら＝日程変更は外れる）
+  var sameDate = date && date === (o.date || '');
+  var canceled = (!declined && date) ? (has('cancel') ? e.cancel : (sameDate && !!o.canceled)) : false;
+  var fin = (!declined && date && !canceled) ? (has('fin') ? e.fin : !!o.doneDay) : false;
+  return { declined: declined, date: date, fin: fin, canceled: canceled, edited: Object.keys(e).length > 0 };
 }
 /* 変更を覚える（元と同じに戻ったら忘れる） */
 function setDoneEdit_(x, patch) {
@@ -3475,12 +3729,16 @@ function setDoneEdit_(x, patch) {
   var origDeclined = !!o.declined, origDate = origDeclined ? '' : (o.date || ''), origFin = !origDeclined && !!o.doneDay;
   if (has('decline') && e.decline === origDeclined) delete e.decline;
   var declined = has('decline') ? e.decline : origDeclined;
-  if (declined) { delete e.date; delete e.fin; }   // 辞退なら1ON1日・1ON1済みは使わない
+  if (declined) { delete e.date; delete e.fin; delete e.cancel; }   // 辞退なら1ON1日・1ON1済み・キャンセルは使わない
   else {
     if (has('date') && e.date === origDate) delete e.date;
     var date = has('date') ? e.date : origDate;
-    if (!date) delete e.fin;
-    else if (has('fin') && e.fin === origFin) delete e.fin;
+    var origCanceled = !origDeclined && !!o.canceled;
+    if (!date || has('date')) delete e.cancel;   // 1ON1日を変えた（日程変更）ならキャンセルは外れる
+    else if (has('cancel') && e.cancel === origCanceled) delete e.cancel;
+    var canceled = has('cancel') ? e.cancel : (!has('date') && origCanceled);
+    if (!date || canceled) delete e.fin;
+    else if (has('fin') && e.fin === (origFin && !origCanceled)) delete e.fin;
   }
   if (Object.keys(e).length) state.doneEdits[k] = e; else delete state.doneEdits[k];
 }
@@ -3500,6 +3758,7 @@ function doneFinCell_(x) {
   var f = doneEff_(x);
   if (f.declined) return '<span class="text-xs text-slate-300">―</span>';
   var savedFin = !!(x.one && x.one.doneDay);
+  if (f.canceled) return '<span class="text-xs font-bold text-rose-700">キャンセル</span>';
   return '<input type="checkbox" class="done-one-fin" data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"'
     + (f.fin ? ' checked' : '') + (f.date ? '' : ' disabled') + '>'
     // 1ON1済みの横の日付は、チェックした日ではなく1ON1をした日（1ON1日）を出す（2026-11-12）
@@ -3509,13 +3768,17 @@ function doneDeclineCell_(x) {
   var f = doneEff_(x);
   var attrs = ' data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"';
   if (f.declined) return '<button type="button" class="done-decline-undo text-xs border rounded px-2 py-1 hover:bg-white whitespace-nowrap"' + attrs + '>↩ 辞退を取り消す</button>';
-  if (x.yesNo && x.yesNo.type === 'YES' && !f.fin) return '<button type="button" class="done-decline cbtn c-cancel"' + attrs + '>辞退にする</button>';
-  return '<span class="text-xs text-slate-300">―</span>';
+  // 2026-12-02：1ON1日が入っていて済みでない方は「キャンセル」（1ON1日は残る。日程変更すると外れる）
+  var cx = f.canceled
+    ? '<button type="button" class="done-cancel-undo text-xs border rounded px-2 py-1 hover:bg-white whitespace-nowrap"' + attrs + '>↩ キャンセルを取り消す</button>'
+    : (f.date && !f.fin ? '<button type="button" class="done-cancel cbtn c-cancel"' + attrs + '>1ON1キャンセル</button>' : '');
+  var dc = (x.yesNo && x.yesNo.type === 'YES' && !f.fin && !f.canceled) ? '<button type="button" class="done-decline cbtn c-cancel"' + attrs + '>辞退にする</button>' : '';
+  return (cx || dc) ? '<div class="flex flex-wrap justify-center gap-1">' + cx + dc + '</div>' : '<span class="text-xs text-slate-300">―</span>';
 }
 function doneRowCls_(x) {
   var f = doneEff_(x);
   if (f.edited) return ' bg-yellow-50';
-  return f.declined ? ' one-declined-row' : (f.fin ? ' one-done-row' : '');
+  return f.declined ? ' one-declined-row' : (f.canceled ? ' one-canceled-row' : (f.fin ? ' one-done-row' : ''));
 }
 function doneNameHtml_(x) {
   return escHtml(x.名前 || x.id) + (doneEff_(x).edited ? ' <span class="text-[11px] text-amber-700 font-bold">未保存</span>' : '')
@@ -3554,7 +3817,12 @@ function doneSaveAll() {
       return;
     }
     if (has('date')) ops.push({ fn: 'setOneOnOne', args: [no, id, e.date], label: label + '（1ON1日）' });
-    if (has('fin') && f.date) ops.push({ fn: 'setOneOnOneDone', args: [no, id, e.fin], label: label + '（1ON1済み）' });
+    // 2026-12-02：キャンセル（済みの方をキャンセルにするときは先に済みを外す）
+    if (has('cancel')) {
+      if (e.cancel && x.one && x.one.doneDay) ops.push({ fn: 'setOneOnOneDone', args: [no, id, false], label: label + '（1ON1済みを外す）' });
+      ops.push({ fn: 'setOneOnOneCancel', args: [no, id, e.cancel], label: label + (e.cancel ? '（1ON1キャンセル）' : '（キャンセルの取り消し）') });
+    }
+    if (has('fin') && f.date && !f.canceled) ops.push({ fn: 'setOneOnOneDone', args: [no, id, e.fin], label: label + '（1ON1済み）' });
   });
   if (!ops.length) return;
   showOverlay(true);
@@ -3615,8 +3883,8 @@ function renderDoneCal_() {
     var ymd = ym + '-' + pad2c_(d);
     var list = byDay[ymd] || [];
     var chips = list.map(function (x) {
-      var fin = !!(x.one && x.one.doneDay);
-      return '<span class="one-chip ' + (fin ? 'fin' : 'bk') + '" title="' + escAttr((x.名前 || x.id) + (x.lineName ? '（LINE：' + x.lineName + '）' : '')) + '">' + (fin ? '✓ ' : '') + escHtml(x.名前 || x.id) + '</span>';
+      var fin = !!(x.one && x.one.doneDay), cx = !!(x.one && x.one.canceled);
+      return '<span class="one-chip ' + (cx ? 'cx' : (fin ? 'fin' : 'bk')) + '" title="' + escAttr((x.名前 || x.id) + (x.lineName ? '（LINE：' + x.lineName + '）' : '')) + '">' + (fin ? '✓ ' : '') + escHtml(x.名前 || x.id) + '</span>';
     }).join('');
     cells.push('<div data-ymd="' + ymd + '" class="done-cal-cell cursor-pointer border rounded-lg p-1.5 min-h-[92px] hover:bg-slate-50 overflow-hidden'
       + (list.length ? ' bg-purple-50 border-purple-200' : '') + (state.doneCalDay === ymd ? ' ring-2 ring-purple-500' : '') + '">'
@@ -3631,7 +3899,7 @@ function renderDoneCal_() {
   panel.innerHTML = '<h4 class="font-bold text-lg mb-2">' + Number(p[1]) + '月' + Number(p[2]) + '日の1ON1 <span class="text-xs text-slate-400 font-normal">（変えたら最後に上の「まとめて保存」を押してください）</span></h4>'
     + (dl.length ? '<div class="overflow-x-auto"><table class="w-full" style="font-size:15px"><thead class="bg-slate-50 text-slate-500 text-xs"><tr>'
       + '<th class="text-left px-2 py-1.5">名前</th><th class="text-left px-2 py-1.5">運用者</th><th class="text-left px-2 py-1.5">1ON1日（変更）</th>'
-      + '<th class="text-center px-2 py-1.5">1ON1済み</th><th class="text-center px-2 py-1.5">辞退</th></tr></thead><tbody>'
+      + '<th class="text-center px-2 py-1.5">1ON1済み</th><th class="text-center px-2 py-1.5">キャンセル・辞退</th></tr></thead><tbody>'
       + dl.map(function (x) {
         return '<tr class="border-t' + doneRowCls_(x) + '">'
           + '<td class="px-2 py-2"><b>' + doneNameHtml_(x) + '</b>' + (x.名前 && x.id ? '<div class="text-xs text-slate-400">アカウント：' + escHtml(x.id) + '</div>' : '') + '</td>'
@@ -3729,11 +3997,12 @@ function doneSave_(fn, args) {
   }).then(function () { showOverlay(false); });
 }
 function doneClick_(e) {
-  var b = e.target.closest ? e.target.closest('.done-decline, .done-decline-undo') : null;
+  var b = e.target.closest ? e.target.closest('.done-decline, .done-decline-undo, .done-cancel, .done-cancel-undo') : null;
   if (!b) return;
   var x = doneFind_(b.getAttribute('data-no'), b.getAttribute('data-id') || '');
   if (!x) return;
-  setDoneEdit_(x, { decline: b.classList.contains('done-decline') });
+  if (b.classList.contains('done-cancel') || b.classList.contains('done-cancel-undo')) setDoneEdit_(x, { cancel: b.classList.contains('done-cancel') });
+  else setDoneEdit_(x, { decline: b.classList.contains('done-decline') });
   renderDone();
 }
 document.getElementById('doneBody').addEventListener('click', doneClick_);
@@ -3787,12 +4056,14 @@ function todayOneHtml_(list) {
     var attrs = ' data-no="' + escAttr(x.no) + '" data-id="' + escAttr(x.id) + '"';
     var btn = moved
       ? '<span class="text-xs text-slate-400">（日程変更のときは選べません）</span>'
-      : '<button type="button" class="tbtn b-fin today-one-fin' + (f.fin ? ' on' : '') + '"' + attrs + '><span class="mk">' + (f.fin ? '✓' : '') + '</span>1ON1済み</button>';
+      : (f.canceled ? '' : '<button type="button" class="tbtn b-fin today-one-fin' + (f.fin ? ' on' : '') + '"' + attrs + '><span class="mk">' + (f.fin ? '✓' : '') + '</span>1ON1済み</button>')
+        // 2026-12-02：1ON1キャンセル
+        + (f.fin ? '' : ' <button type="button" class="tbtn b-cancel today-one-cancel' + (f.canceled ? ' on' : '') + '"' + attrs + '><span class="mk">' + (f.canceled ? '✓' : '') + '</span>キャンセル</button>');
     var move = (f.fin && !moved)
       ? '<span class="text-xs text-slate-300">（1ON1済みのときは変えられません）</span>'
       : '<input type="date" class="today-one-date border rounded px-2 py-1 text-xs' + (moved ? ' border-2 border-amber-400' : '') + '"' + attrs + ' value="' + escAttr(moved ? f.date : '') + '">'
         + (moved ? ' <span class="text-[11px] text-amber-700">→ ' + escHtml(mdDisplay(f.date)) + ' に変更</span>' : '');
-    return '<tr class="border-t' + (f.edited ? ' today-dirty' : (f.fin ? ' one-done-row' : '')) + '">'
+    return '<tr class="border-t' + (f.edited ? ' today-dirty' : (f.canceled ? ' one-canceled-row' : (f.fin ? ' one-done-row' : ''))) + '">'
       + '<td class="px-4 py-2"><div class="font-bold text-base">' + escHtml(x.名前 || x.id || ('NO:' + x.no))
         + (f.edited ? ' <span class="text-[11px] text-amber-700">未保存</span>' : '') + '</div>'
         + (x.lineName ? '<div class="mt-0.5"><span class="line-tag" style="cursor:default">LINE：' + escHtml(x.lineName) + '</span></div>' : '')
@@ -3811,29 +4082,31 @@ function todayOneHtml_(list) {
       + '<button type="button" onclick="doneResetEdits()" class="text-xs border rounded px-3 py-1.5 hover:bg-slate-50' + (n ? '' : ' opacity-40') + '"' + (n ? '' : ' disabled') + '>変更を取り消す</button>'
       + '<button type="button" onclick="doneSaveAll()" class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-bold rounded px-4 py-1.5' + (n ? '' : ' opacity-40') + '"' + (n ? '' : ' disabled') + '>' + (n ? 'まとめて保存（' + n + '件）' : 'まとめて保存') + '</button>'
     + '</div></div>'
-    + '<p class="text-[11px] text-slate-400 px-4 pt-2">1ON1日が今日の方です。1ON1をしたら「1ON1済み」を、日にちが変わった方は📅で新しい日を選んで、最後に「まとめて保存」を押してください（1ON1管理・面談カレンダー・数字管理にも反映されます）。</p>'
+    + '<p class="text-[11px] text-slate-400 px-4 pt-2">1ON1日が今日の方です。1ON1をしたら「1ON1済み」を、来なかった・流れた方は「キャンセル」を、日にちが変わった方は📅で新しい日を選んで、最後に「まとめて保存」を押してください（1ON1管理・面談カレンダー・数字管理にも反映されます）。</p>'
     + '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500 text-xs"><tr>'
     + '<th class="text-left px-4 py-2">名前</th><th class="text-left px-2 py-2">運用者（担当者）</th><th class="text-left px-2 py-2">面談日</th>'
     + '<th class="text-left px-2 py-2">1ON1</th><th class="text-left px-2 py-2">1ON1日の変更</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 function renderTodayOne_() {
-  var list = canOneOnOne_() ? todayOneList_() : [];
-  var html = list.length ? todayOneHtml_(list) : '';
-  ['todayOneWrap', 'doneTodayWrap'].forEach(function (id) {
-    var w = document.getElementById(id);
+  var all = canOneOnOne_() ? todayOneList_() : [];
+  // 未対応リストの枠は安嶋の切り替えに合わせる（2026-12-02）。1ON1管理の枠は全員分のまま
+  var side = all.filter(mineSideOk_);
+  [['todayOneWrap', side], ['doneTodayWrap', all]].forEach(function (p) {
+    var w = document.getElementById(p[0]);
     if (!w) return;
-    w.innerHTML = html;
-    w.classList.toggle('hidden', !list.length);
+    w.innerHTML = p[1].length ? todayOneHtml_(p[1]) : '';
+    w.classList.toggle('hidden', !p[1].length);
   });
 }
 ['todayOneWrap', 'doneTodayWrap'].forEach(function (id) {
   var w = document.getElementById(id);
   w.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.today-one-fin') : null;
+    var b = e.target.closest ? e.target.closest('.today-one-fin, .today-one-cancel') : null;
     if (!b) return;
     var x = doneFind_(b.getAttribute('data-no'), b.getAttribute('data-id') || '');
     if (!x) return;
-    setDoneEdit_(x, { fin: !doneEff_(x).fin });
+    if (b.classList.contains('today-one-cancel')) setDoneEdit_(x, { cancel: !doneEff_(x).canceled });
+    else setDoneEdit_(x, { fin: !doneEff_(x).fin });
     renderDone();
   });
   w.addEventListener('change', function (e) {

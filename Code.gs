@@ -104,7 +104,7 @@ const MGMT_SHEETS = {
   'システム実績':            ['日付', '顧客NO', '担当者', 'チーム', '種別', '数値', 'メモ', '更新者', '更新日時'],
   '操作履歴':                ['日時', 'userId', '内容', 'データ'],
   '面談担当割当':            ['顧客NO', 'ID', '面談担当', '更新者', '更新日時'],
-  '1ON1管理':                ['顧客NO', 'ID', '名前', '担当者', '面談担当', '1ON1日', '1ON1済み日', '更新者', '更新日時', '辞退日'],   // 辞退日：YESのあと辞退した日（2026-11-10）
+  '1ON1管理':                ['顧客NO', 'ID', '名前', '担当者', '面談担当', '1ON1日', '1ON1済み日', '更新者', '更新日時', '辞退日', 'キャンセル日'],   // 辞退日：YESのあと辞退した日（2026-11-10）／キャンセル日：1ON1のキャンセル（2026-12-02）
   'LINE名':                  ['顧客NO', 'ID', 'LINE名', '更新者', '更新日時']   // 2026-11-10：名前とは別にLINEでの名前を覚える
 };
 
@@ -185,7 +185,177 @@ function customerValues_(fresh) {
   return vals;
 }
 
+/* ---- ID索引（2026-11-26）：重複確認を速くするため「ID → そのIDのNO一覧」をGoogleのキャッシュに覚える ----
+ *  正確さの守り方：①システムで登録したら索引に足す ②IDを直したら・元に戻したら作り直す
+ *  ③スプシに直接書かれたら見張り役（onCustomerSheetEdit）が作り直す ④キャッシュが消えていたらスプシから作り直す
+ *  さらに「登録する」を押したときは、今までどおりスプシを直接見て最終確認する（二重の安全）。 */
+const IDX_CACHE_KEY = 'ididx_v1';
+const IDX_CACHE_SEC = 21600;   // 6時間（上の①〜③で常に最新に保つ）
+const IDX_CACHE_CHUNK = 90000;
+function idIndexBuild_() {
+  const sh = ss_().getSheetByName(CUSTOMER_SHEET);
+  const last = sh.getLastRow();
+  const idx = {};
+  if (last >= CUSTOMER_START_ROW) {
+    const n = last - CUSTOMER_START_ROW + 1;
+    const ids = sh.getRange(CUSTOMER_START_ROW, COL.ID, n, 1).getValues();
+    const nos = sh.getRange(CUSTOMER_START_ROW, COL.NO, n, 1).getValues();
+    for (let i = 0; i < n; i++) {
+      const id = String(ids[i][0] || '').trim();
+      if (id) (idx[id] = idx[id] || []).push(nos[i][0]);
+    }
+  }
+  idIndexPut_(idx);
+  return idx;
+}
+function idIndexPut_(idx) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(idx), 'application/json')).getBytes());
+    const items = {};
+    let n = 0;
+    for (let i = 0; i < b64.length; i += IDX_CACHE_CHUNK) items[IDX_CACHE_KEY + ':' + (n++)] = b64.slice(i, i + IDX_CACHE_CHUNK);
+    cache.putAll(items, IDX_CACHE_SEC);
+    cache.put(IDX_CACHE_KEY + ':n', String(n), IDX_CACHE_SEC);
+  } catch (e) {}
+}
+function idIndexGet_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const n = Number(cache.get(IDX_CACHE_KEY + ':n'));
+    if (!(n > 0)) return null;
+    const keys = [];
+    for (let i = 0; i < n; i++) keys.push(IDX_CACHE_KEY + ':' + i);
+    const got = cache.getAll(keys);
+    if (!keys.every(function (k) { return got[k] != null; })) return null;
+    const b64 = keys.map(function (k) { return got[k]; }).join('');
+    return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip')).getDataAsString());
+  } catch (e) { return null; }
+}
+/** 索引を作り直してもらう（次に使うときにスプシから作る） */
+function invalidateIdIndex_() {
+  try { CacheService.getScriptCache().remove(IDX_CACHE_KEY + ':n'); } catch (e) {}
+}
+/** 登録したIDを索引に足す（索引が無ければ何もしない＝次に使うときに作り直す） */
+function idIndexAdd_(pairs) {
+  if (!pairs || !pairs.length) return;
+  const idx = idIndexGet_();
+  if (!idx) return;
+  pairs.forEach(function (p) { (idx[p.id] = idx[p.id] || []).push(p.no); });
+  idIndexPut_(idx);
+}
+
+/* ---- 見張り役（2026-11-26）：スプシに直接書かれたときに動く（setupWatcher で1回だけ取り付ける） ----
+ *  ・顧客リストのA〜E列（NO・名前・ID）が書きかえられたら、ID索引を作り直す（重複確認がいつも最新になる）
+ *  ・名前かIDが入ったのにA列（NO）が空の行には、A列の一番大きい番号の次を自動で入れる */
+function onCustomerSheetEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet();
+    if (sh.getName() !== CUSTOMER_SHEET) return;
+    const r1 = e.range.getRow(), r2 = e.range.getLastRow();
+    const c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
+    if (r2 < CUSTOMER_START_ROW) return;
+    if (c1 > COL.ID || c2 < COL.NO) return;   // A〜E列にかからない書きかえは関係ない
+    invalidateIdIndex_();
+    const from = Math.max(r1, CUSTOMER_START_ROW);
+    autoNumberRows_(sh, from, r2);
+    // 2026-12-01：直接入力でも、同じIDの行すべてに重複の印を付ける（前のIDから変えたときは、前のIDの印も付け直す）
+    const to = Math.min(r2, from + 300);
+    const ids = sh.getRange(from, COL.ID, to - from + 1, 1).getValues().map(function (v) { return String(v[0] || '').trim(); }).filter(Boolean);
+    if (r1 === r2 && c1 === c2 && c1 === COL.ID && e.oldValue != null) ids.push(String(e.oldValue).trim());
+    if (ids.length) { recomputeDuplicatesForIds_(sh, ids); SpreadsheetApp.flush(); invalidateCustomerCache_(); }
+    // 2026-12-02：一番下近くまで入力したら、行を足して続きのNOを入れておく
+    if (sh.getMaxRows() - r2 < SPARE_MIN_ROWS) {
+      const lk = LockService.getScriptLock();
+      if (lk.tryLock(20000)) { try { ensureSpareRows_(sh, r2); SpreadsheetApp.flush(); } finally { lk.releaseLock(); } }
+    }
+  } catch (err) {
+    console.error('onCustomerSheetEdit: ' + (err && err.message));
+  }
+}
+/**
+ * 2026-12-02：顧客リストの一番下の空き行が SPARE_MIN_ROWS 行を切ったら、一番下に SPARE_ADD_ROWS 行足す。
+ * あわせて、最後のNOより下のNOが空の行に、続きのNO（今ある一番大きいNO＋1から）を入れる（手でNOを入れなくてよいように）。
+ * lastDataRow＝名前かIDが入っている一番下の行（分からなければ、それ以下の行番号でよい）。戻り値：足した行数
+ */
+const SPARE_MIN_ROWS = 300, SPARE_ADD_ROWS = 1000;
+function ensureSpareRows_(sh, lastDataRow) {
+  let maxRows = sh.getMaxRows();
+  let added = 0;
+  if (maxRows - lastDataRow < SPARE_MIN_ROWS) {
+    sh.insertRowsAfter(maxRows, SPARE_ADD_ROWS);
+    added = SPARE_ADD_ROWS;
+    maxRows = sh.getMaxRows();
+  }
+  const n = maxRows - CUSTOMER_START_ROW + 1;
+  if (n <= 0) return added;
+  const colA = sh.getRange(CUSTOMER_START_ROW, COL.NO, n, 1).getValues();
+  let lastA = -1, max = 0;
+  colA.forEach(function (v, i) {
+    if (v[0] === '' || v[0] == null) return;
+    lastA = i;
+    const x = Number(v[0]);
+    if (isFinite(x) && x > max) max = x;
+  });
+  const startIdx = Math.max(lastA + 1, lastDataRow - CUSTOMER_START_ROW + 1);
+  if (startIdx < n) {
+    const vals = [];
+    for (let i = startIdx; i < n; i++) vals.push([++max]);
+    sh.getRange(CUSTOMER_START_ROW + startIdx, COL.NO, vals.length, 1).setValues(vals);
+    invalidateCustomerGrid_();
+    invalidateCustomerCache_();
+  }
+  return added;
+}
+
+/** r1〜r2行のうち、名前かIDがあってA列（NO）が空の行に、次のNOを入れる */
+function autoNumberRows_(sh, r1, r2) {
+  if (r2 - r1 > 300) r2 = r1 + 300;
+  const vals = sh.getRange(r1, 1, r2 - r1 + 1, COL.ID).getValues();
+  const need = [];
+  vals.forEach(function (v, i) {
+    const has = String(v[COL.名前 - 1] || '').trim() || String(v[COL.ID - 1] || '').trim();
+    if (has && (v[COL.NO - 1] === '' || v[COL.NO - 1] == null)) need.push(i);
+  });
+  if (!need.length) return 0;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return 0;
+  try {
+    const last = sh.getLastRow();
+    const colA = sh.getRange(CUSTOMER_START_ROW, COL.NO, last - CUSTOMER_START_ROW + 1, 1).getValues();
+    let max = 0;
+    colA.forEach(function (r) { const n = Number(r[0]); if (r[0] !== '' && isFinite(n) && n > max) max = n; });
+    need.forEach(function (i) { max++; sh.getRange(r1 + i, COL.NO).setValue(max); });
+    SpreadsheetApp.flush();
+    invalidateCustomerGrid_();
+    invalidateCustomerCache_();
+    invalidateIdIndex_();
+    return need.length;
+  } finally {
+    lock.releaseLock();
+  }
+}
+/** 見張り役を取り付ける（エディタで1回だけ実行。最初にGoogleの「許可」が出る） */
+function setupWatcher() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'onCustomerSheetEdit') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('onCustomerSheetEdit').forSpreadsheet(SPREADSHEET_ID).onEdit().create();
+  invalidateIdIndex_();
+  const msg = '見張り役を取り付けました（顧客リストを直接書きかえると、重複確認の索引とNOが自動で整います）';
+  Logger.log(msg);
+  return msg;
+}
+
 /** システムで顧客リストに書き込んだあと呼ぶ（キャッシュを消す） */
+/** 予約（アポ日程切）の記録のメモに入れる面談日（2026-12-01：面談予約数は予約した面談の日で数える） */
+function bookMemo_(md) { return DATE_RE.test(String(md || '')) ? '面談日:' + md : ''; }
+function bookDayFromMemo_(memo) {
+  const m = String(memo || '').match(/面談日:(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
 function invalidateCustomerCache_() {
   CUST_VALUES_MEMO_ = null;
   try { CacheService.getScriptCache().remove(CUST_CACHE_KEY + ':n'); } catch (e) {}
@@ -564,6 +734,7 @@ function autoLogin(token) {
 
 function logout(token) {
   if (!token) return;
+  try { CacheService.getScriptCache().remove(userCacheKey_(token)); } catch (e) {}   // 覚えていたログインも消す
   const tSh = ss_().getSheetByName('ログイントークン');
   const th = hash_(token);
   sheetObjects_('ログイントークン')
@@ -600,16 +771,34 @@ function compactTokens_(tSh) {
 function publicUser_(m) {
   return {
     userId: m.userId, 氏名: m.氏名, 表示担当者名: m.表示担当者名,
-    役割: m.役割, チーム: m.チーム, 権限: m.権限
+    役割: m.役割, チーム: m.チーム, 権限: m.権限,
+    // 2026-12-02：未対応リストで「自分の分／ほかのグループの分」を切り替えられる人（安嶋）と、ほかのグループ名
+    seesAll: ALL_GROUP_VIEWERS.indexOf(String(m.表示担当者名 || '').trim()) >= 0,
+    otherGroups: ALL_GROUP_VIEWERS.indexOf(String(m.表示担当者名 || '').trim()) >= 0
+      ? kpiGroups_().map(function (g) { return g.key; }).filter(function (k) { return k !== String(m.表示担当者名 || '').trim(); }) : []
   };
 }
 
-/** すべてのサーバー関数の先頭で呼ぶ。トークンを検証してユーザーを返す */
+/** すべてのサーバー関数の先頭で呼ぶ。トークンを検証してユーザーを返す
+ *  2026-11-26：速さのため、確認できたログインは USER_CACHE_SEC 秒だけGoogleのキャッシュに覚える（毎回スプシを見ない） */
+const USER_CACHE_SEC = 300;
+function userCacheKey_(token) { return 'u2_' + hash_(token); }   // 2026-12-02 u2：seesAll を足したので古い覚えを使わない
 function requireUser_(token) {
   if (token && USER_MEMO_[token]) return USER_MEMO_[token];
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); } catch (e) {}
+  if (cache && token) {
+    try {
+      const v = cache.get(userCacheKey_(token));
+      if (v) { const u = JSON.parse(v); USER_MEMO_[token] = u; return u; }
+    } catch (e) {}
+  }
   const r = autoLogin(token);
   if (!r.ok) throw new Error('セッションが切れました。ページを再読み込みしてログインし直してください。');
-  if (token) USER_MEMO_[token] = r.user;
+  if (token) {
+    USER_MEMO_[token] = r.user;
+    if (cache) { try { cache.put(userCacheKey_(token), JSON.stringify(r.user), USER_CACHE_SEC); } catch (e) {} }
+  }
   return r.user;
 }
 
@@ -633,6 +822,7 @@ function getBootstrap(token) {
   return {
     user: user,
     myAccounts: myAccounts,
+    extraAccounts: extraAccountsFor_(user),   // 2026-12-02：安嶋だけ、早藤さんのアカウントも選べる
     owners: owners,
     options: { media: OPT_MEDIA, project: OPT_PROJECT, status: OPT_STATUS },
     targetSheetId: targetSheetId,
@@ -674,9 +864,11 @@ function ownerNames_() {
 function getCustomers(token, opts) {
   const user = requireUser_(token);
   opts = opts || {};
-  const limit = Math.min(Math.max(Number(opts.limit) || 500, 1), 2000);
-  const mode = (opts.mode === 'search') ? 'search' : (opts.mode === 'mine') ? 'mine' : 'recent';
   const q = opts.query || {};
+  // 2026-11-25：「重複ありのみ」で探すとき（顧客一覧・重複リスト）は全部出す（上限 20000）。ふだんは 2000 まで
+  const cap = q.dupOnly ? 20000 : 2000;
+  const limit = Math.min(Math.max(Number(opts.limit) || 500, 1), cap);
+  const mode = (opts.mode === 'search') ? 'search' : (opts.mode === 'mine') ? 'mine' : 'recent';
 
   const tz = Session.getScriptTimeZone();
   const values = customerValues_(!!opts.fresh);   // 「再読込」のときだけスプシから読み直す
@@ -691,6 +883,7 @@ function getCustomers(token, opts) {
   const me = String(user.表示担当者名 || '').trim();
   const isAdmin = String(user.権限 || '').trim() === 'admin';
   const idx = assignIndex_();
+  const ivSetC = interviewerSet_();
   // 1ON1済みの方（顧客NO|ID）。面談済みで1ON1済みの方は顧客一覧でオレンジ色にする（2026-11-09）
   const oneDoneSet = {};
   oneOnOneRows_().forEach(function (o) { if (DATE_RE.test(o.doneDay)) oneDoneSet[assignKey_(o.no, o.id)] = true; });
@@ -713,9 +906,12 @@ function getCustomers(token, opts) {
     const isOwner = String(o.担当者 || '').trim() === me;
     o.面談担当 = iv ? iv.name : '';
     o.面談担当個別 = iv ? iv.manual : '';
-    const mineRow = isOwner || !!(iv && iv.name === me) || isBoss_(user);   // 未対応リストに出す（担当者か面談担当が自分。統括は全員分）
+    // 未対応リストに出す（担当者か面談担当が自分。統括は全員分。安嶋は面談担当のグループ（安嶋・佐々木・若木）に入る顧客だけ＝他チームは出さない 2026-12-02）
+    const inGroups = !!iv || !!ivSetC[String(o.担当者 || '').trim()];
+    const mineRow = isOwner || !!(iv && iv.name === me) || isBoss_(user) || (seesAllGroups_(user) && inGroups);
     o.編集可 = mineRow || isAdmin;                          // 管理者は全員の顧客を直せる
     o.出る理由 = isOwner ? '担当者' : (iv && iv.name === me ? iv.why : '');
+    o.mine = isOwner || !!(iv && iv.name === me);          // 自分の分か（安嶋の未対応リストの切り替え用。2026-12-02）
     o.oneDone = o.ステータス === '面談済み' && !!oneDoneSet[assignKey_(o.no, o.ID)];
 
     if (mode === 'search') {
@@ -754,11 +950,20 @@ function getCustomers(token, opts) {
     });
   }
 
+  // 2026-12-02：安嶋の未対応リストは「自分の分」と「ほかのグループの分」でそれぞれ上限まで出す
+  //   （まとめて上限で切ると、ほかのグループの古い方で埋まって自分の分が0件になるため）
+  let rowsOut = matched.slice(0, limit), sideTotals = null;
+  if (mode === 'mine' && seesAllGroups_(user) && !isBoss_(user)) {
+    const meRows = matched.filter(function (o) { return o.mine; }), otRows = matched.filter(function (o) { return !o.mine; });
+    rowsOut = meRows.slice(0, limit).concat(otRows.slice(0, limit));
+    sideTotals = { me: meRows.length, others: otRows.length, limit: limit };
+  }
   return {
-    rows: matched.slice(0, limit),
+    rows: rowsOut,
     total: matched.length,
     scanned: values.length,
-    truncated: matched.length > limit,
+    truncated: rowsOut.length < matched.length,
+    sideTotals: sideTotals,
     mode: mode,
     // まとめて検索の結果：notFound＝顧客リストにいない、outside＝いるがこの一覧の対象外（未対応リストなら面談済み・辞退・重複・自分の担当でない など）
     multi: multi.length ? {
@@ -1017,7 +1222,7 @@ function logJissekiOnce_(no, user, type, dateStr) {
 const UNDO_SHEET = '操作履歴';
 const UNDO_KEEP = 10;
 const UNDO_DAYS = 7;
-const CUSTOMER_JIS_TYPES = ['LINE追加', 'アポ日程切', '面談完了'];
+const CUSTOMER_JIS_TYPES = ['LINE追加', 'アポ日程切', '面談完了', '面談キャンセル'];   // 面談キャンセル：2026-12-03
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function undoSheet_() {
@@ -1098,7 +1303,9 @@ function customerSnapshot_(sh, row, no, withJis) {
     note: String(v[COL.備考 - 1] || ''),
     project: String(v[COL.案件名 - 1] || ''),
     account: String(v[COL.運用アカウント - 1] || ''),
-    media: String(v[COL.媒体 - 1] || '')
+    media: String(v[COL.媒体 - 1] || ''),
+    applied: fmtDate_(v[COL.応募日 - 1], tz),   // 応募日（K列）。2026-12-02 から顧客一覧の編集で直せる
+    owner: String(v[COL.担当者 - 1] || '').trim()   // 担当者（M列）。2026-12-02 アカウントを早藤さんのにすると変わる
   };
   if (withJis) {
     snap.jis = sheetObjects_('システム実績').filter(function (r) {
@@ -1119,9 +1326,11 @@ function jisKey_(arr) {
 function snapsEqual_(a, b) {
   const mediaOk = (a.media === undefined || b.media === undefined) ? true : a.media === b.media;
   const lineDateOk = (a.lineDate === undefined || b.lineDate === undefined) ? true : a.lineDate === b.lineDate;
+  const appliedOk = (a.applied === undefined || b.applied === undefined) ? true : a.applied === b.applied;
+  const ownerOk = (a.owner === undefined || b.owner === undefined) ? true : a.owner === b.owner;
   return a.name === b.name && a.id === b.id && a.line === b.line && a.status === b.status && a.md === b.md
     && a.age === b.age && a.region === b.region && a.amount === b.amount && a.note === b.note
-    && a.project === b.project && a.account === b.account && mediaOk && lineDateOk;
+    && a.project === b.project && a.account === b.account && mediaOk && lineDateOk && appliedOk && ownerOk;
 }
 
 /** 日付の列（Q列＝LINE登録日／R列＝面談日）に 'yyyy-mm-dd' を書く（空なら消す）。
@@ -1150,6 +1359,7 @@ function writeCustomerCells_(sh, row, snap) {
   sh.getRange(row, COL.名前).setValue(snap.name);
   sh.getRange(row, COL.ID).setValue(snap.id);
   invalidateCustomerGrid_();
+  invalidateIdIndex_();   // IDが戻ることがあるので、重複確認の索引も作り直す（2026-11-26）
   sh.getRange(row, COL.LINE追加).setValue(snap.line === true);
   if (snap.lineDate !== undefined) setDateCell_(sh, row, COL.LINE追加日, snap.lineDate);
   const sc = sh.getRange(row, COL.ステータス);
@@ -1162,6 +1372,14 @@ function writeCustomerCells_(sh, row, snap) {
   sh.getRange(row, COL.案件名).setValue(snap.project);
   sh.getRange(row, COL.運用アカウント).setValue(snap.account);
   if (snap.media != null) sh.getRange(row, COL.媒体).setValue(snap.media);
+  if (snap.applied !== undefined && DATE_RE.test(snap.applied)) setAppliedCell_(sh, row, snap.applied);
+  if (snap.owner !== undefined && snap.owner) sh.getRange(row, COL.担当者).setValue(snap.owner);
+}
+
+/** 応募日（K列）に日付を書く（表示形式は変えない。新規登録と同じく日付として入れる） */
+function setAppliedCell_(sh, row, ymd) {
+  const p = String(ymd).split('-');
+  sh.getRange(row, COL.応募日).setValue(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
 }
 
 function describeChange_(before, after) {
@@ -1179,6 +1397,8 @@ function describeChange_(before, after) {
   if (before.project !== after.project) parts.push('案件名「' + before.project + '」→「' + after.project + '」');
   if (before.account !== after.account) parts.push('運用アカウント「' + before.account + '」→「' + after.account + '」');
   if (before.media !== after.media) parts.push('媒体「' + (before.media || '未入力') + '」→「' + (after.media || '未入力') + '」');
+  if (before.owner !== undefined && after.owner !== undefined && before.owner !== after.owner) parts.push('担当者「' + (before.owner || 'なし') + '」→「' + (after.owner || 'なし') + '」');
+  if (before.applied !== undefined && after.applied !== undefined && before.applied !== after.applied) parts.push('応募日 ' + (mdShort_(before.applied) || 'なし') + '→' + (mdShort_(after.applied) || 'なし'));
   return parts.join('、');
 }
 
@@ -1206,6 +1426,43 @@ function applyCustomerChange_(user, sh, row, no, describe, mutate) {
   });
 }
 
+/** 登録したときに、同じIDの行すべてに「重複あり」（V列。手書きメモは残す）と重複元NO（W列・文字）を付ける（2026-11-26） */
+function markDupRows_(sh, members) {
+  if (!members || members.length < 2) return;
+  members.forEach(function (m) {
+    const others = members.filter(function (x) { return x.row !== m.row; }).map(function (x) { return x.no; }).join(',');
+    const v = String(sh.getRange(m.row, COL.重複).getValue() || '').trim();
+    sh.getRange(m.row, COL.重複元NO).setNumberFormat('@');
+    sh.getRange(m.row, COL.重複, 1, 2).setValues([[(!v || v === '重複あり') ? '重複あり' : v, others]]);
+  });
+}
+
+/** 登録の書き込み先（findAppendSlots_ と同じ決め方）を、読んだ表から決める（読み直さない。2026-11-26） */
+function appendSlotsFromGrid_(grid, maxRows, count, maxNo, usedNos) {
+  let lastData = -1;
+  for (let i = grid.length - 1; i >= 0; i--) {
+    if (String(grid[i][COL.名前 - 1] || '').trim() || String(grid[i][COL.ID - 1] || '').trim()) { lastData = i; break; }
+  }
+  const used = Object.assign({}, usedNos || {});
+  let next = maxNo || 0;
+  const slots = [];
+  const total = Math.max(maxRows - CUSTOMER_START_ROW + 1, grid.length);
+  for (let i = lastData + 1; i < total && slots.length < count; i++) {
+    const raw = i < grid.length ? grid[i][COL.NO - 1] : '';
+    const pre = Number(raw);
+    let no;
+    if (raw !== '' && raw != null && isFinite(pre) && pre > 0 && !used[pre]) no = pre;
+    else no = next + 1;
+    used[no] = true;
+    if (no > next) next = no;
+    slots.push({ row: CUSTOMER_START_ROW + i, no: no });
+  }
+  if (slots.length < count) {
+    throw new Error('顧客リストの下に空いている行が足りません（あと' + (count - slots.length) + '行必要）。スプシの一番下に行を追加してから、もう一度登録してください。');
+  }
+  return slots;
+}
+
 /**
  * 重複判定をID単位で再計算する（IDを編集で変えたときに使う）。
  * 指定したID（変更前・変更後の両方）について、顧客リスト全体から同じIDの行をすべて集め、
@@ -1223,28 +1480,32 @@ function recomputeDuplicatesForIds_(sh, ids) {
   const n = last - CUSTOMER_START_ROW + 1;
   const idVals = sh.getRange(CUSTOMER_START_ROW, COL.ID, n, 1).getValues();
   const noVals = sh.getRange(CUSTOMER_START_ROW, COL.NO, n, 1).getValues();
+  const vVals = sh.getRange(CUSTOMER_START_ROW, COL.重複, n, 1).getValues();
+  const xVals = sh.getRange(CUSTOMER_START_ROW, COL.次工程, n, 1).getValues();
   const groups = {};
   uniqueIds.forEach(function (id) { groups[id] = []; });
   for (let i = 0; i < n; i++) {
     const id = String(idVals[i][0] || '').trim();
     if (!id || !Object.prototype.hasOwnProperty.call(groups, id)) continue;
-    groups[id].push({ row: CUSTOMER_START_ROW + i, no: noVals[i][0] });
+    groups[id].push({ row: CUSTOMER_START_ROW + i, no: noVals[i][0], v: String(vVals[i][0] || '').trim(), x: String(xVals[i][0] || '').trim() });
   }
   Object.keys(groups).forEach(function (id) {
     const members = groups[id];
     if (members.length <= 1) {
       members.forEach(function (m) {
-        sh.getRange(m.row, COL.重複).clearContent();
+        // 2026-11-25：V列・X列は、システムが付けた印（重複あり／不可）のときだけ消す（手書きのメモは残す）
+        if (m.v === '重複あり') sh.getRange(m.row, COL.重複).clearContent();
         sh.getRange(m.row, COL.重複元NO).clearContent();
-        sh.getRange(m.row, COL.次工程).clearContent();
+        if (m.x === '不可') sh.getRange(m.row, COL.次工程).clearContent();
       });
       return;
     }
     members.forEach(function (m) {
       const others = members.filter(function (x) { return x.row !== m.row; }).map(function (x) { return x.no; });
-      sh.getRange(m.row, COL.重複).setValue('重複あり');
-      sh.getRange(m.row, COL.重複元NO).setValue(others.join(','));
-      sh.getRange(m.row, COL.次工程).setValue('不可');
+      if (!m.v || m.v === '重複あり') sh.getRange(m.row, COL.重複).setValue('重複あり');
+      // W列は文字として書く（「10907,11227」が数字の「1,090,711,227」にならないように。2026-11-25）
+      sh.getRange(m.row, COL.重複元NO).setNumberFormat('@').setValue(others.join(','));
+      // X列（次工程）には書かない（人の名前だけの入力規則があるため。2026-11-25）
     });
   });
 }
@@ -1267,7 +1528,7 @@ function editCustomer_(token, no, patch, errLabel) {
   const user = requireUser_(token);
   patch = patch || {};
   let st = null, md = null, name = null, id = null, age = null, region = null,
-    amount = null, note = null, project = null, account = null, media = null;
+    amount = null, note = null, project = null, account = null, media = null, applied = null;
 
   if (patch.status !== undefined && patch.status !== null) {
     st = String(patch.status).trim();
@@ -1303,6 +1564,12 @@ function editCustomer_(token, no, patch, errLabel) {
   if (patch.media !== undefined && patch.media !== null) {
     media = String(patch.media).trim();
     if (media && OPT_MEDIA.indexOf(media) < 0) throw new Error('媒体が選択肢と一致しません：「' + media + '」');
+  }
+  // 2026-12-02：応募日（K列）を直す（先月の分を今日登録したときなど。応募数はこの日の月で数える）
+  if (patch.applied !== undefined && patch.applied !== null) {
+    applied = String(patch.applied).trim();
+    if (!DATE_RE.test(applied)) throw new Error('応募日が正しくありません。');
+    if (applied > todayYmd_()) throw new Error('応募日に未来の日は入れられません。');
   }
 
   const lock = LockService.getScriptLock();
@@ -1342,11 +1609,19 @@ function editCustomer_(token, no, patch, errLabel) {
           // 2026-11-11：予約は「入れるたびに＋1」で、キャンセルしても減らさない（1人に何件でも記録する）。
           //   ただしキャンセル（辞退/ﾌﾞﾛｯｸ）を同じ面談日のまま面談予約に戻したときは、押し間違いの取り消しとして数えない。
           const restoring = before.status === '辞退/ﾌﾞﾛｯｸ' && st === '面談予約' && newMd === before.md;
-          if (before.status !== '面談予約' && before.status !== '面談済み' && !restoring) addJisseki_(no, user, 'アポ日程切', 1);
+          if (before.status !== '面談予約' && before.status !== '面談済み' && !restoring) addJisseki_(no, user, 'アポ日程切', 1, '', bookMemo_(newMd));
           // 未対応リストなどで「面談済み」にしたら、面談カレンダーの「面談済み」にも自動でチェック
           // （アポ済み＝面談完了を、面談済みにした日＝今日で記録。すでに記録があればそのまま）
           // ※ステータスが前から「面談済み」の顧客（システム導入前の分など）を別の項目の編集で保存したときは数えない
           if (st === '面談済み' && before.status !== '面談済み') logJissekiOnce_(no, user, '面談完了');
+        }
+        // 2026-12-03：未対応リスト（今日の面談）・面談カレンダーの「キャンセル」（patch.meetingCancel）で面談予約から辞退にしたときだけ「面談キャンセル」を記録
+        if (patch.meetingCancel === true && st === '辞退/ﾌﾞﾛｯｸ' && before.status === '面談予約') {
+          addJisseki_(no, user, '面談キャンセル', 1, '', bookMemo_(before.md));
+        }
+        // 日程変更などで面談予約（または面談済み）に戻したら、キャンセルの記録は消す（日程変更した方はキャンセルに入れない）
+        if ((st === '面談予約' || st === '面談済み') && before.status === '辞退/ﾌﾞﾛｯｸ') {
+          deleteJissekiRows_(function (r) { return Number(r.顧客NO) === Number(no) && r.種別 === '面談キャンセル'; });
         }
         // 2026-11-11：キャンセルなどで面談予約から外しても、予約の記録（アポ日程切）は消さない（予約数は減らさない）
         if (st !== before.status && st !== '面談済み') {
@@ -1371,7 +1646,7 @@ function editCustomer_(token, no, patch, errLabel) {
 
       // 日時変更（面談予約のまま面談日が変わった＝取り直し）も予約1件として数える（2026-11-11）
       if (md !== null && DATE_RE.test(md) && md !== before.md && before.status === '面談予約' && newStatus === '面談予約' && DATE_RE.test(before.md)) {
-        addJisseki_(no, user, 'アポ日程切', 1);
+        addJisseki_(no, user, 'アポ日程切', 1, '', bookMemo_(md));
       }
       if (md !== null && md !== before.md) setMeetingCell_(sh, row, md);
       if (name !== null && name !== before.name) sh.getRange(row, COL.名前).setValue(name);
@@ -1396,10 +1671,19 @@ function editCustomer_(token, no, patch, errLabel) {
       if (account !== null && account !== before.account) {
         sh.getRange(row, COL.運用アカウント).setValue(account);
         invalidateCustomerGrid_();   // 運用アカウントで面談担当が変わることがあるため
+        // 2026-12-02：安嶋が早藤さんのアカウントに変えたら担当者も早藤さんに。早藤さんの客を自分のアカウントに戻したら担当者も安嶋に
+        const exMap = extraOwnerMap_(user);
+        const meName = String(user.表示担当者名 || '').trim();
+        const exOwners = {}; Object.keys(exMap).forEach(function (k) { exOwners[exMap[k]] = true; });
+        if (exMap[account]) sh.getRange(row, COL.担当者).setValue(exMap[account]);
+        else if (exOwners[before.owner] && getAccounts_().some(function (a) { return String(a.userId).trim() === user.userId && truthy_(a.有効) && String(a.アカウント名 || '').trim() === account; })) {
+          sh.getRange(row, COL.担当者).setValue(meName);
+        }
       }
       if (media !== null && media !== before.media) sh.getRange(row, COL.媒体).setValue(media);
+      if (applied !== null && applied !== before.applied) setAppliedCell_(sh, row, applied);
     });
-    if (idChanged) recomputeDuplicatesForIds_(sh, [idChanged.oldId, idChanged.newId]);
+    if (idChanged) { recomputeDuplicatesForIds_(sh, [idChanged.oldId, idChanged.newId]); invalidateIdIndex_(); }
     return { ok: true };
   } finally {
     lock.releaseLock();
@@ -1481,7 +1765,7 @@ function setMeetingDone(token, no, done, dateStr) {
       if (done) {
         statusCell.setValue('面談済み');
         // 予約を通らずに面談済みにした方だけ予約1件として記録（面談予約→面談済みは同じ予約なので数えない）
-        if (before.status !== '面談予約' && before.status !== '面談済み') addJisseki_(no, user, 'アポ日程切', 1);
+        if (before.status !== '面談予約' && before.status !== '面談済み') addJisseki_(no, user, 'アポ日程切', 1, '', bookMemo_(before.md || day));
         addJisseki_(no, user, '面談完了', 1, day);
       } else if (before.status === '面談済み') {
         statusCell.setValue('面談予約');
@@ -1662,15 +1946,9 @@ function checkDuplicates(token, ids) {
     if (v) want[v] = [];
   });
   if (!Object.keys(want).length) return want;
-  const sh = ss_().getSheetByName(CUSTOMER_SHEET);
-  const last = sh.getLastRow();
-  if (last >= CUSTOMER_START_ROW) {
-    const grid = sh.getRange(CUSTOMER_START_ROW, 1, last - CUSTOMER_START_ROW + 1, COL.ID).getValues();
-    grid.forEach(function (r) {
-      const rid = String(r[COL.ID - 1] || '').trim();
-      if (rid && Object.prototype.hasOwnProperty.call(want, rid)) want[rid].push(r[COL.NO - 1]);
-    });
-  }
+  // 2026-11-26：ID索引（いつも最新に保っているもの）で調べる。無ければスプシから作り直す
+  const idx = idIndexGet_() || idIndexBuild_();
+  Object.keys(want).forEach(function (id) { want[id] = (idx[id] || []).slice(); });
   return want;
 }
 
@@ -1728,11 +2006,27 @@ function registerBatch(token, rows) {
     });
 
     // 書き込み先の行とNO（入力エラーの行は飛ばすので、登録できた件数ぶんだけ順に使う）
-    const slots = findAppendSlots_(sh, rows.length, maxNo, usedNos);
+    // 2026-11-26：さっき読んだ表をそのまま使う（同じところを読み直さない）
+    let slots;
+    try {
+      slots = appendSlotsFromGrid_(grid, sh.getMaxRows(), rows.length, maxNo, usedNos);
+    } catch (eSlot) {
+      // 2026-12-02：一番下の行が足りなければ止めずに行を足す（NOは登録するときに入れる）
+      sh.insertRowsAfter(sh.getMaxRows(), Math.max(SPARE_ADD_ROWS, rows.length + SPARE_MIN_ROWS));
+      slots = appendSlotsFromGrid_(grid, sh.getMaxRows(), rows.length, maxNo, usedNos);
+    }
+    const rowOfNo = {};   // 同じIDの行に重複の印を付けるため：NO → 行
+    grid.forEach(function (r, i) {
+      const rid = String(r[COL.ID - 1] || '').trim();
+      if (rid) (rowOfNo[rid] = rowOfNo[rid] || []).push({ row: CUSTOMER_START_ROW + i, no: r[COL.NO - 1] });
+    });
+    const added = [];
     let slotIdx = 0;
 
     const today = new Date();
     const results = [];
+    const dupIdsToMark = {};
+    const extraOwner = extraOwnerMap_(user);   // 早藤さんのアカウントで登録したら担当者は早藤さん（2026-12-02）   // 2026-11-25：重複になったID（前からいる行にも印を付ける）
 
     rows.forEach(function (payload, k) {
       try {
@@ -1760,7 +2054,7 @@ function registerBatch(token, rows) {
         writeCustomerRow_(sh, targetRow, {
           no: newNo, 名前: name, ID: id,
           年齢: age, 地域: region, 応募金額: payload.応募金額,
-          応募日: today, 案件名: project, 担当者: user.表示担当者名,
+          応募日: today, 案件名: project, 担当者: extraOwner[account] || user.表示担当者名,
           運用アカウント: account, 媒体: media,
           LINE追加: payload.LINE追加 === true, 備考: payload.備考,
           dup: isDup, dupNos: dupNos
@@ -1769,45 +2063,136 @@ function registerBatch(token, rows) {
         if (payload.LINE追加 === true) addJisseki_(newNo, user, 'LINE追加', 1);
 
         (idIndex[id] = idIndex[id] || []).push(newNo);   // 後続行の重複判定用
+        (rowOfNo[id] = rowOfNo[id] || []).push({ row: targetRow, no: newNo });
+        added.push({ id: id, no: newNo });
+        if (isDup) dupIdsToMark[id] = true;
         results.push({ index: k, ok: true, no: newNo, dup: isDup, dupNos: dupNos });
       } catch (e) {
         results.push({ index: k, ok: false, message: e.message });
       }
     });
 
+    // 2026-11-25：前からいる同じIDの行にも「重複あり」と重複元NOを付ける（重複リストに両方出るように）
+    // 2026-11-26：さっき読んだ表から行を知っているので、スプシ全体は読み直さない
+    Object.keys(dupIdsToMark).forEach(function (id) {
+      try { markDupRows_(sh, rowOfNo[id] || []); } catch (e) {}
+    });
     SpreadsheetApp.flush();
     invalidateCustomerGrid_();
     invalidateCustomerCache_();
+    idIndexAdd_(added);   // 重複確認の索引に足す
+    // 2026-12-02：一番下の空き行が少なくなっていたら、行を足して続きのNOを入れておく
+    try {
+      const usedRows = slots.slice(0, slotIdx).map(function (x) { return x.row; });
+      const lastDataRow = Math.max(CUSTOMER_START_ROW - 1 + (function () {
+        for (let i = grid.length - 1; i >= 0; i--) if (String(grid[i][COL.名前 - 1] || '').trim() || String(grid[i][COL.ID - 1] || '').trim()) return i + 1;
+        return 0;
+      })(), usedRows.length ? Math.max.apply(null, usedRows) : 0);
+      if (sh.getMaxRows() - lastDataRow < SPARE_MIN_ROWS) ensureSpareRows_(sh, lastDataRow);
+    } catch (eSpare) { console.error('ensureSpareRows_: ' + (eSpare && eSpare.message)); }
     return { results: results };
   } finally {
     lock.releaseLock();
   }
 }
 
-/* 顧客リストの1行に書き込む（列がとびとびなのでセル単位） */
+/* 顧客リストの1行に書き込む
+ *  2026-11-26：速さのため、続いている列はまとめて書く（A〜E列・H〜P列）。それ以外の列には触らない */
 function writeCustomerRow_(sh, targetRow, d) {
   const put = function (col, val) { sh.getRange(targetRow, col).setValue(val); };
-  put(COL.NO, d.no);
-  put(COL.外部申請, false);              // 登録後、顧客詳細の操作で切り替え（Phase 2）
-  put(COL.Line誘導, false);              // 同上
-  put(COL.名前, d.名前);
-  put(COL.ID, d.ID);
-  put(COL.年齢, d.年齢 || '');
-  put(COL.地域, d.地域 || '');
-  if (d.応募金額 !== '' && d.応募金額 != null && !isNaN(Number(d.応募金額))) put(COL.応募金額, Number(d.応募金額));
-  put(COL.応募日, d.応募日);             // K列 ＝ 今日
-  put(COL.案件名, d.案件名);
-  put(COL.担当者, d.担当者);             // M列 ＝ ログインユーザー固定
-  put(COL.運用アカウント, d.運用アカウント);
-  put(COL.媒体, d.媒体);
-  put(COL.LINE追加, d.LINE追加 === true);
+  // A〜E列：NO・外部申請・Line誘導・名前・ID
+  sh.getRange(targetRow, COL.NO, 1, 5).setValues([[d.no, false, false, d.名前, d.ID]]);
+  // H〜P列：年代・地域・応募金額・応募日・案件名・担当者（ログインユーザー固定）・運用アカウント・媒体・LINE追加
+  const amount = (d.応募金額 !== '' && d.応募金額 != null && !isNaN(Number(d.応募金額))) ? Number(d.応募金額) : '';
+  sh.getRange(targetRow, COL.年齢, 1, COL.LINE追加 - COL.年齢 + 1).setValues([[
+    d.年齢 || '', d.地域 || '', amount, d.応募日, d.案件名, d.担当者, d.運用アカウント, d.媒体, d.LINE追加 === true
+  ]]);
   if (d.LINE追加 === true) setDateCell_(sh, targetRow, COL.LINE追加日, todayYmd_());
   if (d.備考) put(COL.備考, String(d.備考));
   if (d.dup) {
     put(COL.重複, '重複あり');
-    put(COL.重複元NO, d.dupNos.join(','));
-    put(COL.次工程, '不可');
+    sh.getRange(targetRow, COL.重複元NO).setNumberFormat('@').setValue(d.dupNos.join(','));   // 文字として（2026-11-25）
+    // 2026-11-25：X列（次工程）は人の名前だけの入力規則があり「不可」を書くと登録全体が失敗するので、書かない
     // 本物のスプシは行の色を別の意味で使っているので、重複でも行の色は変えない
+  }
+}
+
+/**
+ * 重複の洗い出し（2026-11-25・管理者だけ）：顧客リスト全体で、同じIDが2回以上ある行すべてに
+ * V列「重複あり」・W列「同じIDのほかのNO」（文字）を付ける。重複でなくなった行の「重複あり」は外す。
+ * V列に手書きのメモ（重複あり以外）がある行はV列を変えない。X列（次工程）は変えない。
+ * apply=false：数えるだけ。apply=true：書く前のV・W列を新しいシート「重複洗い出し前の控え_日時」に残してから書く。
+ */
+function adminScanDuplicates(token, apply) {
+  const user = requireUser_(token);
+  if (String(user.権限 || '').trim() !== 'admin') throw new Error('重複の洗い出しは管理者だけが使えます。');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('現在ほかの処理が実行中です。数秒待ってからもう一度お試しください。');
+  try {
+    const ss = ss_();
+    const sh = ss.getSheetByName(CUSTOMER_SHEET);
+    const last = sh.getLastRow();
+    if (last < CUSTOMER_START_ROW) return { dupIds: 0, dupRows: 0, newly: 0, cleared: 0, kept: 0, changed: 0 };
+    const n = last - CUSTOMER_START_ROW + 1;
+    const base = sh.getRange(CUSTOMER_START_ROW, 1, n, COL.ID).getValues();      // A〜E列（NO・名前・ID）
+    const vw = sh.getRange(CUSTOMER_START_ROW, COL.重複, n, 2).getValues();      // V・W列
+    const byId = {};
+    for (let i = 0; i < n; i++) {
+      const name = String(base[i][COL.名前 - 1] || '').trim();
+      const id = String(base[i][COL.ID - 1] || '').trim();
+      if (!name && !id) continue;
+      if (id) (byId[id] = byId[id] || []).push(i);
+    }
+    const next = vw.map(function (r) { return [r[0], r[1]]; });
+    const inDup = {};
+    let dupIds = 0, dupRows = 0, newly = 0, cleared = 0, kept = 0;
+    Object.keys(byId).forEach(function (id) {
+      const idx = byId[id];
+      if (idx.length < 2) return;
+      dupIds++;
+      idx.forEach(function (i) {
+        dupRows++;
+        inDup[i] = true;
+        const curV = String(vw[i][0] || '').trim();
+        const others = idx.filter(function (j) { return j !== i; }).map(function (j) { return base[j][COL.NO - 1]; }).join(',');
+        if (curV && curV !== '重複あり') { kept++; next[i] = [vw[i][0], others]; }
+        else { if (curV !== '重複あり') newly++; next[i] = ['重複あり', others]; }
+      });
+    });
+    for (let i = 0; i < n; i++) {
+      if (inDup[i]) continue;
+      if (String(vw[i][0] || '').trim() === '重複あり') { next[i] = ['', '']; cleared++; }
+    }
+    const changedIdx = [];
+    for (let i = 0; i < n; i++) {
+      if (String(next[i][0]) !== String(vw[i][0]) || String(next[i][1]) !== String(vw[i][1])) changedIdx.push(i);
+    }
+    const res = { dupIds: dupIds, dupRows: dupRows, newly: newly, cleared: cleared, kept: kept, changed: changedIdx.length };
+    if (!apply || !changedIdx.length) return res;
+
+    // 書く前の控え（変わる行だけ）
+    const tz = Session.getScriptTimeZone();
+    const bkName = '重複洗い出し前の控え_' + Utilities.formatDate(new Date(), tz, 'yyyyMMdd_HHmm');
+    const bk = ss.insertSheet(bkName, ss.getNumSheets());
+    const bkRows = changedIdx.map(function (i) {
+      return [CUSTOMER_START_ROW + i, base[i][COL.NO - 1], String(base[i][COL.ID - 1] || ''), String(vw[i][0] == null ? '' : vw[i][0]), String(vw[i][1] == null ? '' : vw[i][1])];
+    });
+    bk.getRange(1, 1, 1, 5).setValues([['行', 'NO', 'ID', '重複（前）', '重複元NO（前）']]).setFontWeight('bold');
+    bk.getRange(2, 1, bkRows.length, 5).setNumberFormat('@').setValues(bkRows);
+
+    // V・W列をまとめて書く（W列は文字として）
+    sh.getRange(CUSTOMER_START_ROW, COL.重複元NO, n, 1).setNumberFormat('@');
+    sh.getRange(CUSTOMER_START_ROW, COL.重複, n, 2).setValues(next.map(function (r) {
+      return [r[0] == null ? '' : r[0], r[1] == null || r[1] === '' ? '' : String(r[1])];
+    }));
+    SpreadsheetApp.flush();
+    invalidateCustomerGrid_();
+    invalidateCustomerCache_();
+    res.backup = bkName;
+    res.applied = true;
+    return res;
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -1820,11 +2205,11 @@ function registerCustomer(token, payload) {
 }
 
 /** システム実績に1行追記する。dateStr（'yyyy-mm-dd'）を省略すると今日の日付で記録する */
-function addJisseki_(no, user, type, value, dateStr) {
+function addJisseki_(no, user, type, value, dateStr, memo) {
   const sh = ss_().getSheetByName('システム実績');
   if (!sh) return;
   const day = dateStr || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  sh.appendRow([day, no, user.表示担当者名, user.チーム, type, value, '', user.表示担当者名, new Date()]);
+  sh.appendRow([day, no, user.表示担当者名, user.チーム, type, value, memo || '', user.表示担当者名, new Date()]);
   invalidateSheet_('システム実績');
 }
 
@@ -1860,7 +2245,7 @@ function addJisseki_(no, user, type, value, dateStr) {
 function pad2_(n) { return ('0' + n).slice(-2); }
 
 function kpiBlankCounts_() {
-  return { 応募数: 0, LINE追加数: 0, アポ日程切数: 0, 'アポ予定数（予約）': 0, 'アポ済数（面談完了）': 0, YES数: 0, 採用数: 0, '1ON1予約数': 0, '1ON1済み数': 0, '面談日が今月の数': 0 };
+  return { 応募数: 0, LINE追加数: 0, アポ日程切数: 0, 'アポ予定数（予約）': 0, 'アポ済数（面談完了）': 0, YES数: 0, 採用数: 0, '1ON1予約数': 0, '1ON1済み数': 0, '面談日が今月の数': 0, 'かぶり数': 0, '面談キャンセル数': 0, '1ON1キャンセル数': 0, '面談予約数（今日まで）': 0, '1ON1予約数（今日まで）': 0, '面談日程変更数': 0, '1ON1日程変更数': 0 };
 }
 
 /** opts: {mode:'month', year, month} または {mode:'quarter', year, quarter(1-4)} → 対象月(YYYY-MM)の配列 */
@@ -1902,6 +2287,9 @@ function computeKpiCounts_(months, opts) {
   (months || []).forEach(function (m) { monthSet[m] = true; });
   const inMonths = function (ymd) { return !!ymd && !!monthSet[String(ymd).slice(0, 7)]; };
   const tz = Session.getScriptTimeZone();
+  // 2026-12-03：キャンセル率は「今日までに面談日（1ON1日）が来た予約」で割る。キャンセル数も今日までに面談日が来た分だけ数える
+  const todayK = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const upToToday = function (ymd) { return DATE_RE.test(String(ymd || '')) && String(ymd) <= todayK; };
   const idx = assignIndex_();
   const ivSet = interviewerSet_();
   const byPerson = {}, byGroup = {}, byGroupPerson = {};
@@ -1954,9 +2342,23 @@ function computeKpiCounts_(months, opts) {
     if (hasRec[r.種別] && !(r.顧客NO === '' || r.顧客NO == null)) hasRec[r.種別][Number(r.顧客NO)] = true;
   });
 
+  // 2026-12-02：かぶり数は「2回目以降の応募」だけ（ユーザー決定）。同じIDの中で一番早い応募（応募日→NO→行の順）を初回とし、それ以外をかぶりとする
+  const custVals = customerValues_();
+  const kabKey = function (r, i) {
+    const d = fmtDate_(r[COL.応募日 - 1], tz) || '9999-99-99';
+    return d + '|' + ('0000000000' + (Number(r[COL.NO - 1]) || 0)).slice(-10) + '|' + ('0000000' + i).slice(-7);
+  };
+  const firstKeyOf = {};
+  custVals.forEach(function (r, i) {
+    const id = String(r[COL.ID - 1] || '').trim();
+    if (!id) return;
+    const k = kabKey(r, i);
+    if (firstKeyOf[id] === undefined || k < firstKeyOf[id]) firstKeyOf[id] = k;
+  });
+
   // 顧客リスト：NOごとの担当者・グループ（同じNOが複数行あることがあるので配列）
   const custByNo = {};
-  customerValues_().forEach(function (r) {
+  custVals.forEach(function (r, rowIdx) {
     const name = String(r[COL.名前 - 1] || '').trim();
     const id = String(r[COL.ID - 1] || '').trim();
     if (!name && !id) return;
@@ -1968,16 +2370,21 @@ function computeKpiCounts_(months, opts) {
       md: meetingDate_(r[COL.面談予定日 - 1], r[COL.応募日 - 1], tz) };   // 面談日（R列）：アポ済数を面談日で数えるため（2026-11-17）
     (custByNo[Number(no)] = custByNo[Number(no)] || []).push(c);
 
-    if (inMonths(fmtDate_(r[COL.応募日 - 1], tz))) add(owner, group, '応募数', 1);
+    if (inMonths(fmtDate_(r[COL.応募日 - 1], tz))) {
+      add(owner, group, '応募数', 1);
+      // 2026-12-02：かぶり数＝その月の応募のうち、前にも同じIDの応募がある方（2回目以降）。かぶり率＝かぶり数÷応募数
+      if (id && firstKeyOf[id] !== kabKey(r, rowIdx)) add(owner, group, 'かぶり数', 1);
+    }
     const lineDay = meetingDate_(r[COL.LINE追加日 - 1], r[COL.応募日 - 1], tz);
     const st = String(r[COL.ステータス - 1] || '').trim();
     if (lineDay ? inMonths(lineDay) : (KPI_LINE_DONE_STATUSES.indexOf(st) >= 0 && inMonths(fmtDate_(r[COL.応募日 - 1], tz)))) add(owner, group, 'LINE追加数', 1);
     const mdDay = meetingDate_(r[COL.面談予定日 - 1], r[COL.応募日 - 1], tz);
     if (inMonths(mdDay)) add(owner, group, '面談日が今月の数', 1);
     const nNo = Number(no);
-    // 予約：記録が無く、ステータスが面談予約／面談済みの方は応募日の月で数える（予約を入れた日が分からないため、いちばん近い応募日で）
-    if ((st === '面談予約' || st === '面談済み') && !hasRec['アポ日程切'][nNo] && inMonths(fmtDate_(r[COL.応募日 - 1], tz))) {
+    // 2026-12-01：予約は「予約した面談の日」（R列）の月で数える（面談日が空なら応募日の月）
+    if ((st === '面談予約' || st === '面談済み') && !hasRec['アポ日程切'][nNo] && inMonths(DATE_RE.test(mdDay) ? mdDay : fmtDate_(r[COL.応募日 - 1], tz))) {
       add(owner, group, 'アポ予定数（予約）', 1);
+      if (upToToday(DATE_RE.test(mdDay) ? mdDay : fmtDate_(r[COL.応募日 - 1], tz))) add(owner, group, '面談予約数（今日まで）', 1);
     }
     // 面談実施（アポ済）：記録が無く、ステータスが面談済みの方は面談日（R列）の月で数える
     if (st === '面談済み' && !hasRec['面談完了'][nNo] && inMonths(mdDay)) {
@@ -2006,29 +2413,81 @@ function computeKpiCounts_(months, opts) {
     // 1ON1は面談担当者の数字（2026-11-09）：グループの面談担当者の分として数える（面談担当が決まらなければ担当者）
     const who = group || owner;
     if (inMonths(o.date)) add(who, group, '1ON1予約数', 1);
+    if (inMonths(o.date) && upToToday(o.date)) add(who, group, '1ON1予約数（今日まで）', 1);   // 1ON1キャンセル率の割る数（2026-12-03）
     // 2026-11-19：1ON1済み数は「1ON1済みにした日」ではなく実際の1ON1日（1ON1管理の1ON1日）で数える。1ON1日が無いときだけ済みにした日
     const oneDay = DATE_RE.test(o.doneDay) ? (DATE_RE.test(o.date) ? o.date : o.doneDay) : '';
     if (oneDay && inMonths(oneDay)) { add(who, group, '1ON1済み数', 1); pushOne(who, group, c, o); }
+    // 2026-12-02：1ON1キャンセル数＝1ON1日がその月で、1ON1管理で「キャンセル」にした方。キャンセル率＝÷1ON1予約数
+    if (DATE_RE.test(o.canceled) && DATE_RE.test(o.date) && inMonths(o.date) && upToToday(o.date)) add(who, group, '1ON1キャンセル数', 1);
   });
 
   // システム実績
   const EV = { 'アポ日程切': 'アポ日程切数', '面談完了': 'アポ済数（面談完了）', 'YES': 'YES数', '採用': '採用数' };
-  sheetObjects_('システム実績').forEach(function (r) {
+  // 2026-12-03：日程変更数＝同じ顧客の2回目以降の予約（アポ日程切）。一番最初の予約の記録（シートの上の行）を覚えておく
+  const jisRows = sheetObjects_('システム実績');
+  const firstBookRow = {};
+  jisRows.forEach(function (r) {
+    if (r.種別 !== 'アポ日程切' || r.顧客NO === '' || r.顧客NO == null) return;
+    const kNo = Number(r.顧客NO);
+    if (firstBookRow[kNo] === undefined) firstBookRow[kNo] = r._row;
+  });
+  jisRows.forEach(function (r) {
+    // 2026-12-03：1ON1の日程変更（1ON1日を別の日に変えた回数）。新しい1ON1日の月で、今日までに1ON1日が来た分。面談担当者の数字
+    if (r.種別 === '1ON1日程変更') {
+      const m1 = String(r.メモ || '').match(/1ON1日:(\d{4}-\d{2}-\d{2})/);
+      const od = m1 ? m1[1] : fmtDate_(r.日付, tz);
+      if (!inMonths(od) || !upToToday(od)) return;
+      const c1 = (r.顧客NO === '' || r.顧客NO == null) ? null : pickCust(r.顧客NO, '', '');
+      const g1 = c1 ? c1.group : groupOfPerson(String(r.担当者 || '').trim());
+      const w1 = g1 || (c1 ? c1.owner : String(r.担当者 || '').trim());
+      add(w1, g1, '1ON1日程変更数', 1);
+      return;
+    }
+    // 2026-12-03：面談キャンセル数＝未対応リスト（今日の面談）・面談カレンダーの「キャンセル」で記録した方（ステータスを辞退にしただけの方は入らない）。
+    //   キャンセルした面談の日（記録のメモ）の月で数える。日程変更して面談予約に戻すと記録は消える。キャンセル率＝÷面談予約数
+    if (r.種別 === '面談キャンセル') {
+      let cd0 = bookDayFromMemo_(r.メモ);
+      const cc = (r.顧客NO === '' || r.顧客NO == null) ? null : pickCust(r.顧客NO, '', String(r.担当者 || '').trim());
+      if (!cd0) cd0 = (cc && DATE_RE.test(cc.md)) ? cc.md : fmtDate_(r.日付, tz);
+      if (!inMonths(cd0) || !upToToday(cd0)) return;   // 面談日がまだ先のキャンセルは、その日が来てから数える
+      const nC = (r.数値 === '' || r.数値 == null) ? 1 : (Number(r.数値) || 0);
+      if (cc) add(cc.owner, cc.group, '面談キャンセル数', nC);
+      else { const w0 = String(r.担当者 || '').trim(); add(w0, groupOfPerson(w0), '面談キャンセル数', nC); }
+      return;
+    }
     const metric = EV[r.種別];
     if (!metric) return;
-    let dDay = '';
+    let dDay = '', bookDay = '';
     if (r.種別 === '面談完了') {
       // 2026-11-17：アポ済数（面談実施数）は「面談済みにした日」ではなく実際の面談日（R列）で数える。
       //   R列が空の方だけ、面談済みにした日（記録の日付）で数える。
       const cd = (r.顧客NO === '' || r.顧客NO == null) ? null : pickCust(r.顧客NO, '', String(r.担当者 || '').trim());
       dDay = (cd && DATE_RE.test(cd.md)) ? cd.md : fmtDate_(r.日付, tz);
       if (!inMonths(dDay)) return;
+    } else if (r.種別 === 'アポ日程切') {
+      // 2026-12-01：面談予約数は「予約した面談の日」の月で数える（予約のたびに＋1・日時変更も＋1・キャンセルしても減らさないのは同じ）。
+      //   記録のメモの面談日 → 無い古い記録はその顧客のR列の面談日 → それも無ければ記録の日付
+      let bd = bookDayFromMemo_(r.メモ);
+      if (!bd) {
+        const cb = (r.顧客NO === '' || r.顧客NO == null) ? null : pickCust(r.顧客NO, '', String(r.担当者 || '').trim());
+        bd = (cb && DATE_RE.test(cb.md)) ? cb.md : fmtDate_(r.日付, tz);
+      }
+      if (!inMonths(bd)) return;
+      bookDay = bd;
     } else if (!inMonths(fmtDate_(r.日付, tz))) return;
-    if (r.種別 === 'アポ日程切') {   // 予約を入れた日で数える（2026-11-10）：アポ予定数（予約）にも同じ数を入れる
+    if (r.種別 === 'アポ日程切') {   // アポ予定数（予約）にも同じ数を入れる（2026-12-01〜 予約した面談の日の月）
       const n0 = (r.数値 === '' || r.数値 == null) ? 1 : (Number(r.数値) || 0);
       const who0 = String(r.担当者 || '').trim();
       const c0 = (r.顧客NO === '' || r.顧客NO == null) ? null : pickCust(r.顧客NO, '', who0);
       if (c0) add(c0.owner, c0.group, 'アポ予定数（予約）', n0); else add(who0, groupOfPerson(who0), 'アポ予定数（予約）', n0);
+      if (upToToday(bookDay)) {   // キャンセル率の割る数（今日までに面談日が来た予約）
+        if (c0) add(c0.owner, c0.group, '面談予約数（今日まで）', n0); else add(who0, groupOfPerson(who0), '面談予約数（今日まで）', n0);
+        // 2026-12-03：2回目以降の予約＝日程変更（日時変更・キャンセル後の日程変更）。新しい面談日の月で、今日までに面談日が来た分
+        const kNo0 = (r.顧客NO === '' || r.顧客NO == null) ? null : Number(r.顧客NO);
+        if (kNo0 != null && firstBookRow[kNo0] !== undefined && firstBookRow[kNo0] !== r._row) {
+          if (c0) add(c0.owner, c0.group, '面談日程変更数', n0); else add(who0, groupOfPerson(who0), '面談日程変更数', n0);
+        }
+      }
     }
     const n = (r.数値 === '' || r.数値 == null) ? 1 : (Number(r.数値) || 0);
     const who = String(r.担当者 || '').trim();
@@ -2150,7 +2609,9 @@ function getMeetingCalendar(token, opts) {
   const me = String(user.表示担当者名 || '').trim();
   const canAll = canSeeOverall_(user);
   const who = canAll ? String(opts.who || '').trim() : '';
-  const mode = who ? (who === '*' ? 'all' : 'group') : (isBoss_(user) ? 'all' : 'mine');
+  // 未対応リストの「今日の面談」は who を渡さない → 安嶋も全員分（2026-12-01）。カレンダーの「自分の分」（who=''）は自分だけのまま
+  const noWho = !Object.prototype.hasOwnProperty.call(opts, 'who') || opts.who == null;
+  const mode = who ? (who === '*' ? 'all' : 'group') : ((isBoss_(user) || (noWho && seesAllGroups_(user))) ? 'all' : 'mine');
 
   // システム実績：顧客ごとの面談完了日・YES/NO・採用結果（全期間。1人1件の想定。誰が入れたかは問わない）
   const totals = {};
@@ -2173,6 +2634,7 @@ function getMeetingCalendar(token, opts) {
   const mdOf = {};      // 顧客NO → 面談日（R列）。結果待ちの「面談 M/D」に出す（2026-11-17）
   const idx = assignIndex_();
   const lineOf = lineNameMap_();   // LINE名（2026-11-10）
+  const ivSetCal = interviewerSet_();
   {
     const values = customerValues_();
     values.forEach(function (r) {
@@ -2180,10 +2642,12 @@ function getMeetingCalendar(token, opts) {
       const id = String(r[COL.ID - 1] || '').trim();
       if (!name && !id) return;
       const owner = String(r[COL.担当者 - 1] || '').trim();
+      let isMine = owner === me;
       if (mode === 'mine' && owner !== me) {
         // 面談担当が自分の顧客もカレンダーに出す
         const iv = interviewerOf_(idx, r[COL.NO - 1], id, r[COL.運用アカウント - 1], owner);
         if (!iv || iv.name !== me) return;
+        isMine = true;
       } else if (mode === 'group') {
         // その面談担当のグループの顧客（面談担当がその人。決まらなければ担当者がその人）
         const iv2 = interviewerOf_(idx, r[COL.NO - 1], id, r[COL.運用アカウント - 1], owner);
@@ -2197,9 +2661,13 @@ function getMeetingCalendar(token, opts) {
       const md = meetingDate_(r[COL.面談予定日 - 1], r[COL.応募日 - 1], tz);
       if (md) mdOf[no] = md;
       if (!md || md.indexOf(ym) !== 0) return;
+      const iv4 = interviewerOf_(idx, r[COL.NO - 1], id, r[COL.運用アカウント - 1], owner);
       if (!days[md]) days[md] = [];
       days[md].push({
         no: no, id: id, 名前: name, lineName: lineOf[assignKey_(no, id)] || '', 担当者: owner, ステータス: r[COL.ステータス - 1],
+        // 自分の分か（未対応リストの「今日の面談」の切り替え用。2026-12-02）
+        mine: isMine || !!(iv4 && iv4.name === me),
+        inGroups: !!iv4 || !!ivSetCal[owner],   // 面談担当のグループ（安嶋・佐々木・若木）に入るか。入らない他チームの方は安嶋の切り替えに出さない
         // 面談済み：記録がある、またはステータスが面談済み（システムを使っていない方も。2026-11-11）
         done: doneDayOf[no] != null || String(r[COL.ステータス - 1] || '').trim() === '面談済み', yesNo: yesNoOf[no] || null, hire: hireOf[no] || null
       });
@@ -2242,7 +2710,7 @@ function getMeetingCalendar(token, opts) {
     const nm = mineKey[assignKey_(o.no, o.id)];
     if (nm == null) return;
     const doneDay = DATE_RE.test(o.doneDay) ? o.doneDay : '';
-    if (o.date.indexOf(ym) === 0) (ones[o.date] = ones[o.date] || []).push({ no: o.no, id: o.id, 名前: nm, lineName: lineOf[assignKey_(o.no, o.id)] || '', doneDay: doneDay });
+    if (o.date.indexOf(ym) === 0) (ones[o.date] = ones[o.date] || []).push({ no: o.no, id: o.id, 名前: nm, lineName: lineOf[assignKey_(o.no, o.id)] || '', doneDay: doneDay, canceled: DATE_RE.test(o.canceled) ? o.canceled : '' });
     const oneDay = doneDay ? (DATE_RE.test(o.date) ? o.date : doneDay) : '';
     if (oneDay && oneDay.indexOf(ym) === 0) {
       if (!totals[oneDay]) totals[oneDay] = { done: 0, yes: 0, no: 0, hire: 0 };
@@ -2341,6 +2809,7 @@ const CALENDAR_BULK_FNS = {
   setOneOnOneDone: setOneOnOneDone,
   setOneOnOne: setOneOnOne,                    // 1ON1日の変更（2026-11-10）
   setOneOnOneDecline: setOneOnOneDecline,      // 1ON1管理の辞退（2026-11-12：1ON1管理もまとめて保存）
+  setOneOnOneCancel: setOneOnOneCancel,        // 1ON1のキャンセル（2026-12-02）
   updateCustomerFields: updateCustomerFields,  // 今日の面談の日時変更・キャンセル（2026-11-10）
   setLineName: setLineName                     // LINE名（2026-11-10）
 };
@@ -2832,7 +3301,8 @@ function oneOnOneRows_() {
   return sheetObjects_('1ON1管理').map(function (r) {
     return {
       row: r._row, no: Number(r.顧客NO), id: String(r.ID || '').trim(), owner: String(r.担当者 || '').trim(),
-      date: fmtDate_(r['1ON1日'], tz), doneDay: fmtDate_(r['1ON1済み日'], tz), declined: fmtDate_(r['辞退日'], tz)
+      date: fmtDate_(r['1ON1日'], tz), doneDay: fmtDate_(r['1ON1済み日'], tz), declined: fmtDate_(r['辞退日'], tz),
+      canceled: fmtDate_(r['キャンセル日'], tz)   // 2026-12-02：1ON1のキャンセル（1ON1日は残す）
     };
   }).filter(function (o) { return o.no && (DATE_RE.test(o.date) || DATE_RE.test(o.declined)); });   // 辞退の方は1ON1日が空
 }
@@ -2843,7 +3313,9 @@ function oneOnOneOf_(no, id) {
   const hit = oneOnOneRows_().filter(function (o) { return assignKey_(o.no, o.id) === key; })[0];
   if (!hit) return null;
   if (DATE_RE.test(hit.declined)) return { date: '', doneDay: '', declined: hit.declined };   // 辞退
-  return { date: hit.date, doneDay: DATE_RE.test(hit.doneDay) ? hit.doneDay : '' };
+  const o = { date: hit.date, doneDay: DATE_RE.test(hit.doneDay) ? hit.doneDay : '' };
+  if (DATE_RE.test(hit.canceled)) o.canceled = hit.canceled;   // キャンセルのときだけ持つ（前の履歴と比べられるように）
+  return o;
 }
 
 /** 1ON1管理シートに書く（info=null なら行を消す）。info = {date, doneDay}、who = {name, owner, interviewer} */
@@ -2857,11 +3329,12 @@ function writeOneOnOne_(no, id, info, user, who) {
     .forEach(function (row) { sh.deleteRow(row); });
   if (info && (info.date || info.declined)) {
     if (String(sh.getRange(1, 10).getValue() || '').trim() !== '辞退日') sh.getRange(1, 10).setValue('辞退日').setFontWeight('bold');   // 前からあるシートに見出しを足す
+    if (String(sh.getRange(1, 11).getValue() || '').trim() !== 'キャンセル日') sh.getRange(1, 11).setValue('キャンセル日').setFontWeight('bold');   // 2026-12-02
     const row = sh.getLastRow() + 1;
     sh.getRange(row, 6, 1, 2).setNumberFormat('@');   // 日付は 'yyyy-mm-dd' の文字で残す（勝手に日付型に変わらないように）
-    sh.getRange(row, 10).setNumberFormat('@');
-    sh.getRange(row, 1, 1, 10).setValues([[Number(no), String(id || ''), who.name || '', who.owner || '', who.interviewer || '',
-      info.date || '', info.doneDay || '', user.表示担当者名, new Date(), info.declined || '']]);
+    sh.getRange(row, 10, 1, 2).setNumberFormat('@');
+    sh.getRange(row, 1, 1, 11).setValues([[Number(no), String(id || ''), who.name || '', who.owner || '', who.interviewer || '',
+      info.date || '', info.doneDay || '', user.表示担当者名, new Date(), info.declined || '', info.canceled || '']]);
   }
   invalidateSheet_('1ON1管理');
 }
@@ -2877,6 +3350,7 @@ function customerWho_(sh, row) {
 function oneLabel_(o) {
   if (!o) return 'なし';
   if (o.declined) return '辞退（' + mdShort_(o.declined) + '）';
+  if (o.canceled) return mdShort_(o.date) + '・キャンセル';
   return mdShort_(o.date) + (o.doneDay ? '・済み（' + mdShort_(o.doneDay) + '）' : '');
 }
 
@@ -2906,12 +3380,17 @@ function setOneOnOne(token, no, id, date) {
   const user = requireUser_(token);
   date = String(date || '').trim();
   if (date && !DATE_RE.test(date)) throw new Error('1ON1の日付が正しくありません。');
-  return changeOneOnOne_(user, no, id, '1ON1日', function (before) {
+  let resched = '';
+  const res = changeOneOnOne_(user, no, id, '1ON1日', function (before) {
     if (!date) return null;
     const hire = resultOf_(no, 'hire');
     if (!hire || hire.type !== '採用') throw new Error('1ON1日は「LINE締結」になった方だけ入れられます。');
+    // 2026-12-03：入っていた1ON1日を別の日に変えた＝1ON1の日程変更（数字管理で数える）
+    if (before && DATE_RE.test(before.date) && before.date !== date && !before.declined) resched = date;
     return { date: date, doneDay: before ? before.doneDay : '' };
   });
+  if (resched) addJisseki_(no, user, '1ON1日程変更', 1, '', '1ON1日:' + resched);
+  return res;
 }
 
 /** 1ON1済みにする・外す。済みにした日（今日）で数える。1ON1日が入っている方だけ */
@@ -2919,7 +3398,23 @@ function setOneOnOneDone(token, no, id, done) {
   const user = requireUser_(token);
   return changeOneOnOne_(user, no, id, '1ON1済み', function (before) {
     if (!before) throw new Error('先に1ON1日を入れてください。');
+    if (done && before.canceled) throw new Error('キャンセルの方は1ON1済みにできません（先にキャンセルを取り消すか、1ON1日を変えてください）。');
     return { date: before.date, doneDay: done ? todayYmd_() : '' };
+  });
+}
+
+/**
+ * 2026-12-02：1ON1のキャンセル（1ON1日はそのまま残して「キャンセル」の印を付ける）・取り消し。
+ * 1ON1日を別の日に変えると（日程変更）キャンセルは外れる＝キャンセル数に入らない。1ON1済みの方はキャンセルにできない。
+ */
+function setOneOnOneCancel(token, no, id, on) {
+  const user = requireUser_(token);
+  on = (on === true || on === 'true');
+  return changeOneOnOne_(user, no, id, on ? '1ON1キャンセル' : '1ON1キャンセルの取り消し', function (before) {
+    if (!before || !before.date) throw new Error('1ON1日が入っている方だけキャンセルにできます。');
+    if (on && before.doneDay) throw new Error('1ON1済みの方はキャンセルにできません（先に1ON1済みを外してください）。');
+    if (on) return { date: before.date, doneDay: '', canceled: before.canceled || todayYmd_() };
+    return { date: before.date, doneDay: before.doneDay || '' };
   });
 }
 
@@ -2948,6 +3443,11 @@ function undoOneOnOne_(user, data, conflict) {
   const sh = ss_().getSheetByName(CUSTOMER_SHEET);
   const row = findOwnRow_(sh, data.no, user, '元に戻', data.id);
   writeOneOnOne_(data.no, data.id, data.before, user, customerWho_(sh, row));
+  // 2026-12-03：1ON1日の日程変更を元に戻したら、その日程変更の記録も消す
+  const b0 = data.before || {}, a0 = data.after || {};
+  if (DATE_RE.test(b0.date) && DATE_RE.test(a0.date) && b0.date !== a0.date) {
+    deleteJissekiRows_(function (r) { return Number(r.顧客NO) === Number(data.no) && r.種別 === '1ON1日程変更' && String(r.メモ || '').indexOf(a0.date) >= 0; });
+  }
 }
 
 /**
@@ -2962,6 +3462,7 @@ function getDoneList(token, opts) {
   const tz = Session.getScriptTimeZone();
   const me = String(user.表示担当者名 || '').trim();
   const idx = assignIndex_();
+  const ivSetD = interviewerSet_();
 
   const doneDayOf = {}, yesNoOf = {}, hireOf = {};
   sheetObjects_('システム実績').forEach(function (r) {
@@ -2974,7 +3475,7 @@ function getDoneList(token, opts) {
   const oneOf = {};
   oneOnOneRows_().forEach(function (o) {
     oneOf[assignKey_(o.no, o.id)] = DATE_RE.test(o.declined) ? { date: '', doneDay: '', declined: o.declined }
-      : { date: o.date, doneDay: DATE_RE.test(o.doneDay) ? o.doneDay : '' };
+      : { date: o.date, doneDay: DATE_RE.test(o.doneDay) ? o.doneDay : '', canceled: DATE_RE.test(o.canceled) ? o.canceled : '' };
   });
 
   const items = [];
@@ -2987,7 +3488,7 @@ function getDoneList(token, opts) {
     const owner = String(r[COL.担当者 - 1] || '').trim();
     const no = r[COL.NO - 1];
     const iv = interviewerOf_(idx, no, id, r[COL.運用アカウント - 1], owner);
-    if (owner !== me && !(iv && iv.name === me) && !isBoss_(user)) return;   // 統括は全員分
+    if (owner !== me && !(iv && iv.name === me) && !seesAllGroups_(user)) return;   // 統括と安嶋は全員分
     const n = Number(no);
     // 2026-11-09：システム（未対応リスト／カレンダー）で面談済みにした方を出す。NOにした方は出さない
     //  （システム導入前から面談済みで、面談済みの記録もYESも無い方は出さない）
@@ -2996,6 +3497,8 @@ function getDoneList(token, opts) {
     if (!doneDayOf[n] && !yn) return;
     items.push({
       no: n, id: id, 名前: name, 担当者: owner,
+      mine: owner === me || !!(iv && iv.name === me),   // 自分の分か（未対応リストの「今日の1ON1」の切り替え用。2026-12-02）
+      inGroups: !!iv || !!ivSetD[owner],
       応募日: fmtDate_(r[COL.応募日 - 1], tz),
       面談日: meetingDate_(r[COL.面談予定日 - 1], r[COL.応募日 - 1], tz),
       doneDay: doneDayOf[n] || '', yesNo: yesNoOf[n] || null, hire: hireOf[n] || null,
@@ -3028,6 +3531,60 @@ const OVERVIEW_METRICS = [
 /** 統括：全部見られて、管理者と同じく全員分を直せる（2026-11-11〜。前は見るだけ） */
 function isBoss_(user) { return String((user && user.役割) || '').trim() === '統括'; }
 
+/**
+ * 2026-12-01：未対応リスト（今日の面談・今日の1ON1）と1ON1管理に、全グループ（安嶋・若木・佐々木）の分を一緒に出す人。
+ * ユーザー指示「安嶋でログインしたら若木・佐々木の分も一緒に操作できるように」。管理者でもほかの人は今までどおり自分の分だけ。
+ * 直せるかどうかは findOwnRow_（管理者・統括は全員の顧客を直せる）で決まる。
+ */
+const ALL_GROUP_VIEWERS = ['安嶋'];
+function seesAllGroups_(user) {
+  return isBoss_(user) || ALL_GROUP_VIEWERS.indexOf(String((user && user.表示担当者名) || '').trim()) >= 0;
+}
+
+/**
+ * 2026-12-02：安嶋は、自分のグループの運用者（固定面談担当が安嶋の運用者＝早藤さん）のアカウントでも新規登録・編集できる。
+ * 戻り値：[{ account, owner }]（owner＝そのアカウントの運用者の表示担当者名）。安嶋以外は空。
+ * そのアカウントで登録した方の担当者（M列）は、そのアカウントの運用者になる（ユーザー決定）。
+ */
+function extraAccountsFor_(user) {
+  const me = String((user && user.表示担当者名) || '').trim();
+  if (ALL_GROUP_VIEWERS.indexOf(me) < 0) return [];
+  // 2026-12-02：自分のグループ（早藤さん）に加えて、佐々木・若木グループの全員（面談担当本人と運用者）のアカウントも
+  const groupKeys = {};
+  kpiGroups_().forEach(function (g) { groupKeys[g.key] = true; });
+  const nameOf = {}, groupOf = {};
+  getMembers_().forEach(function (m) {
+    if (!truthy_(m.有効)) return;
+    const role = String(m.役割 || '').trim(), nm = String(m.表示担当者名 || '').trim(), uid = String(m.userId || '').trim();
+    if (!nm || !uid || nm === me) return;
+    let g = '';
+    if (role === '運用者' && groupKeys[String(m.固定面談担当 || '').trim()]) g = String(m.固定面談担当).trim();
+    else if (role === '採用者' && groupKeys[nm]) g = nm;
+    if (!g) return;
+    nameOf[uid] = nm; groupOf[uid] = g;
+  });
+  const mine = {};
+  getAccounts_().forEach(function (a) { if (String(a.userId).trim() === user.userId && truthy_(a.有効)) mine[String(a.アカウント名 || '').trim()] = true; });
+  const out = [], seen = {};
+  getAccounts_().forEach(function (a) {
+    const uid = String(a.userId || '').trim(), acc = String(a.アカウント名 || '').trim();
+    if (!acc || !nameOf[uid] || !truthy_(a.有効) || mine[acc] || seen[acc]) return;
+    seen[acc] = true;
+    out.push({ account: acc, owner: nameOf[uid], group: groupOf[uid] });
+  });
+  // 自分のグループ（早藤さん）を先に、そのあとグループごと
+  out.sort(function (a, b) {
+    const ka = (a.group === me ? '0' : '1') + a.group + '|' + a.owner, kb = (b.group === me ? '0' : '1') + b.group + '|' + b.owner;
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  return out;
+}
+function extraOwnerMap_(user) {
+  const map = {};
+  extraAccountsFor_(user).forEach(function (x) { map[x.account] = x.owner; });
+  return map;
+}
+
 /** 2026-11-17：グループの内訳の運用者の数＝その運用者の顧客の全部の数（個別と同じ＝スプシの担当者で数えた数）。
  *  他のグループの面談担当が引き取って面談した分は other に分けて返す（画面で「うち他G n」と出す） */
 function operatorFullCounts_(all, groupKey, person) {
@@ -3049,7 +3606,7 @@ function getKpiOverview(token, opts) {
   opts = opts || {};
   const months = monthsForRequest_(opts);
   const all = computeKpiCounts_(months, { collectDone: true });
-  const keys = OVERVIEW_METRICS.map(function (m) { return m.key; });
+  const keys = OVERVIEW_METRICS.map(function (m) { return m.key; }).concat(['かぶり数', '面談キャンセル数', '1ON1キャンセル数', '1ON1予約数', '面談予約数（今日まで）', '1ON1予約数（今日まで）', '面談日程変更数', '1ON1日程変更数']);   // かぶり数は応募数の下に小さく出す（2026-12-02）
   const pick = function (counts) {
     const o = {};
     keys.forEach(function (k) { o[k] = (counts && counts[k]) || 0; });
@@ -3081,7 +3638,7 @@ function getKpiOverview(token, opts) {
       const c = pick(isOp ? f.counts : per[p]);
       const other = {};
       if (f) keys.forEach(function (k) { if (f.other[k]) other[k] = f.other[k]; });
-      if (!isIv) c['1ON1済み数'] = null;   // 1ON1は面談担当者の数字
+      if (!isIv) { c['1ON1済み数'] = null; c['1ON1キャンセル数'] = null; c['1ON1予約数'] = null; c['1ON1予約数（今日まで）'] = null; c['1ON1日程変更数'] = null; }   // 1ON1は面談担当者の数字
       return { name: p, role: isIv ? '面談担当' : (isOp ? '運用者' : '他グループ'), counts: c, other: other, doneNames: names[p] || [] };
     });
     return { key: g.key, name: g.key + 'G', counts: counts, targets: targets, targetsToDate: targetsToDate, hasTarget: !!sid, people: people };
